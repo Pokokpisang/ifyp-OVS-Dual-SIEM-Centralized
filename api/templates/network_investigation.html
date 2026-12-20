@@ -20,6 +20,9 @@
 
 {% block header_actions %}
 <div class="flex items-center gap-2">
+  <a href="/network/baseline" class="inline-flex items-center gap-1 px-3 py-1 rounded-md border border-line text-xs text-text-muted hover:bg-hover-dark">
+    <span class="material-symbols-outlined text-[14px]">tune</span>Baselines
+  </a>
   {% if netsec.enforcing %}
   <span class="inline-flex items-center gap-2 px-3 py-1 rounded-md border border-severity-critical/40 bg-severity-critical/10 text-xs font-semibold uppercase tracking-wide text-severity-critical"
         title="At least one node reported an event in enforce mode in this range.">

@@ -72,3 +72,56 @@ def test_nftables_set_parsing_and_lines_accepted():
                        "action": "ban", "mode": "enforce", "ttl": els[0]["ttl"]})
     ev = netsec_service.parse_line(line)
     assert ev is not None and ev.ttl == 812 and ev.mode == "enforce"
+
+
+# Real `nft -j list set` output captured from nftables 1.0.9 with the
+# ovs-stats.nft ruleset and test UDP traffic.
+_DPORT_JSON = {"nftables": [
+    {"metainfo": {"version": "1.0.9", "json_schema_version": 1}},
+    {"set": {"family": "inet", "name": "dport4", "table": "ovs_stats",
+             "type": ["ipv4_addr", "inet_proto", "inet_service"], "flags": ["timeout", "dynamic"],
+             "timeout": 600, "elem": [
+                 {"elem": {"val": {"concat": ["139.99.36.18", "udp", 1544]}, "expires": 599,
+                           "counter": {"packets": 5, "bytes": 390}}},
+                 {"elem": {"val": {"concat": ["139.99.36.18", "udp", 25702]}, "expires": 599,
+                           "counter": {"packets": 30, "bytes": 3840}}}]}}]}
+_SRC_JSON = {"nftables": [
+    {"set": {"family": "inet", "name": "src4", "table": "ovs_stats", "type": "ipv4_addr",
+             "elem": [{"elem": {"val": "139.99.36.50", "expires": 119,
+                                "counter": {"packets": 35, "bytes": 4230}}}]}}]}
+
+
+def test_sampler_parses_real_nft_counters():
+    ts = _load("traffic_sampler")
+    assert ts.parse_set_counters(_DPORT_JSON) == {
+        ("139.99.36.18", "udp", 1544): (5, 390),
+        ("139.99.36.18", "udp", 25702): (30, 3840),
+    }
+    assert ts.parse_set_counters(_SRC_JSON) == {"139.99.36.50": (35, 4230)}
+
+
+def test_sampler_deltas_handle_new_and_reset_elements():
+    ts = _load("traffic_sampler")
+    prev = {"a": (100, 1000), "b": (50, 500)}
+    cur = {"a": (160, 1600), "b": (10, 100), "c": (5, 50)}  # b expired and came back
+    assert ts.deltas(prev, cur) == {"a": (60, 600), "b": (10, 100), "c": (5, 50)}
+    assert ts.deltas(cur, cur) == {}
+
+
+def test_sampler_window_event_is_accepted_by_server():
+    ts = _load("traffic_sampler")
+    w = ts.Window()
+    # Two 10 s ticks: 2,000 then 4,000 packets to one port, one busy source.
+    w.add_tick({("139.99.36.18", "udp", 25702): (2000, 256000)}, {"203.0.113.9": (1500, 0)}, 10)
+    w.add_tick({("139.99.36.18", "udp", 25702): (4000, 512000),
+                ("139.99.36.18", "tcp", 1544): (100, 6000)},
+               {"203.0.113.9": (500, 0), "198.51.100.4": (300, 0)}, 10)
+    ev = w.to_event()
+    ip = ev["ips"][0]
+    assert ip["pps"] == pytest.approx((2000 + 4100) / 20) and ip["pps_max"] == pytest.approx(410)
+    assert ev["ports"][0]["dest_port"] == 25702 and ev["ports"][0]["pps_max"] == pytest.approx(400)
+    assert ev["sources"] == {"active_max": 2, "top_ip": "203.0.113.9", "top_pps": 150.0}
+
+    parsed = netsec_service.parse_line(json.dumps(ev))
+    assert isinstance(parsed, netsec_service.TrafficSampleBatch)
+    assert parsed.window == 20 and len(parsed.ports) == 2

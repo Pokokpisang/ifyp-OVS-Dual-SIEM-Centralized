@@ -79,19 +79,113 @@ class NetsecEvent(BaseModel):
         return str(v).lower() if v not in (None, "") else None
 
 
-def parse_line(message: str) -> Optional[NetsecEvent]:
-    """Parse one netsec JSONL line. Returns None if it is not a valid event."""
+# ---------------------------------------------------------------------------
+# Traffic baseline samples (scripts/netsec/traffic_sampler.py)
+# ---------------------------------------------------------------------------
+
+MAX_SAMPLE_ENTRIES = 1000
+
+
+class _Rates(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    pps: float = Field(ge=0)
+    pps_max: float = Field(ge=0)
+    bps: float = Field(ge=0)
+    bps_max: float = Field(ge=0)
+
+
+class _IpRates(_Rates):
+    dest_ip: str
+
+    @field_validator("dest_ip", mode="before")
+    @classmethod
+    def _valid_ip(cls, v):
+        return str(ipaddress.ip_address(str(v).strip()))
+
+
+class _PortRates(_IpRates):
+    protocol: Literal["tcp", "udp"]
+    dest_port: int = Field(ge=0, le=65535)
+
+
+class _Sources(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    active_max: int = Field(default=0, ge=0)
+    top_ip: Optional[str] = None
+    top_pps: float = Field(default=0, ge=0)
+
+    @field_validator("top_ip", mode="before")
+    @classmethod
+    def _valid_ip(cls, v):
+        if v in (None, ""):
+            return None
+        return str(ipaddress.ip_address(str(v).strip()))
+
+
+class TrafficSampleBatch(BaseModel):
+    """One reporting window of normal-traffic counters from a node."""
+    model_config = ConfigDict(extra="ignore")
+
+    timestamp: Optional[datetime] = None
+    detector: Literal["nftables"]
+    event_type: Literal["traffic_sample"]
+    window: int = Field(gt=0, le=3600)
+    ips: list[_IpRates] = Field(default_factory=list, max_length=MAX_SAMPLE_ENTRIES)
+    ports: list[_PortRates] = Field(default_factory=list, max_length=MAX_SAMPLE_ENTRIES)
+    sources: _Sources = Field(default_factory=_Sources)
+
+
+def parse_line(message: str):
+    """Parse one netsec JSONL line into a NetsecEvent or TrafficSampleBatch.
+    Returns None if it is not valid."""
     try:
         data = json.loads(message)
     except (TypeError, ValueError):
         return None
     if not isinstance(data, dict):
         return None
+    model = TrafficSampleBatch if data.get("event_type") == "traffic_sample" else NetsecEvent
     try:
-        return NetsecEvent.model_validate(data)
+        return model.model_validate(data)
     except ValidationError as exc:
-        logger.warning("[NETSEC] Rejected event: %s", exc.errors()[:3])
+        logger.warning("[NETSEC] Rejected %s: %s", model.__name__, exc.errors()[:3])
         return None
+
+
+def store(db: Session, parsed, agent_meta: dict):
+    """Persist whatever parse_line returned."""
+    if isinstance(parsed, TrafficSampleBatch):
+        return store_samples(db, parsed, agent_meta)
+    return store_event(db, parsed, agent_meta)
+
+
+def store_samples(db: Session, batch: TrafficSampleBatch, agent_meta: dict) -> int:
+    now = datetime.utcnow()
+    ts = _to_naive_utc(batch.timestamp, now)
+    common = {
+        "timestamp": ts,
+        "window_seconds": batch.window,
+        "agent_id": agent_meta.get("agent_id"),
+        "node": agent_meta.get("agent_name") or agent_meta.get("hostname"),
+    }
+    rows = [
+        models.TrafficSample(**common, scope="ip", dest_ip=r.dest_ip,
+                             pps_avg=r.pps, pps_max=r.pps_max, bps_avg=r.bps, bps_max=r.bps_max)
+        for r in batch.ips
+    ]
+    rows += [
+        models.TrafficSample(**common, scope="port", dest_ip=r.dest_ip, protocol=r.protocol,
+                             dest_port=r.dest_port, pps_avg=r.pps, pps_max=r.pps_max,
+                             bps_avg=r.bps, bps_max=r.bps_max)
+        for r in batch.ports
+    ]
+    rows.append(models.TrafficSample(
+        **common, scope="node", src_active_max=batch.sources.active_max,
+        src_top_ip=batch.sources.top_ip, src_top_pps=batch.sources.top_pps,
+    ))
+    db.add_all(rows)
+    db.commit()
+    return len(rows)
 
 
 def _to_naive_utc(ts: Optional[datetime], now: datetime) -> datetime:

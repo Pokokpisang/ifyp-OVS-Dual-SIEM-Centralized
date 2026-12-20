@@ -354,6 +354,37 @@ class NetworkEvent(Base):
     raw         = Column(Text, nullable=True)                     # detector's original payload (JSON, truncated)
 
 
+class TrafficSample(Base):
+    """Normal-traffic baseline sample from a node's count-only nftables sets
+    (scripts/netsec/traffic_sampler.py), one row per reporting window per key.
+
+    scope:
+      "ip"     totals for one game IP (all ports)
+      "port"   one game IP + protocol + port
+      "node"   source stats for the node (active sources, busiest source)
+    Rates are per second, averaged over the window (`*_avg`) and the highest
+    short-interval rate seen inside it (`*_max`).
+    """
+    __tablename__ = "traffic_samples"
+
+    id             = Column(Integer, primary_key=True, index=True)
+    timestamp      = Column(DateTime, nullable=False, index=True)  # window end (UTC)
+    window_seconds = Column(Integer, nullable=False)
+    agent_id       = Column(String, index=True, nullable=True)
+    node           = Column(String, index=True, nullable=True)
+    scope          = Column(String, nullable=False)                # ip | port | node
+    dest_ip        = Column(String, nullable=True)
+    protocol       = Column(String, nullable=True)
+    dest_port      = Column(Integer, nullable=True)
+    pps_avg        = Column(Float, nullable=True)
+    pps_max        = Column(Float, nullable=True)
+    bps_avg        = Column(Float, nullable=True)
+    bps_max        = Column(Float, nullable=True)
+    src_active_max = Column(Integer, nullable=True)                # scope=node
+    src_top_ip     = Column(String, nullable=True)                 # scope=node
+    src_top_pps    = Column(Float, nullable=True)                  # scope=node
+
+
 # Pydantic Models
 
 class LogCreate(BaseModel):

@@ -101,6 +101,8 @@ Handles fragmented auditd events where `curl http://... | bash` appears as two s
 
 Host-level DDoS monitoring for game nodes. Each node runs FastNetMon (L3/L4) and CrowdSec (L7); hook scripts in `scripts/netsec/` append one JSON line per event to `/var/log/ovs/netsec.jsonl`. The agent tails it (`log_paths.netsec`, waits for the file to appear) and ships it as `log_type=netsec`, queueing to its offline queue on network errors/5xx and draining after a successful heartbeat. `/ingest/log` validates the line (`services/netsec_service.py`), stores it in `network_events` attributed to the authenticated agent, and **never** runs the YAML engine on it; malformed lines land in `logs`. The SIEM is read-only for this feed: blocking happens on the node, never from the SIEM. `/network` renders it (per-node risk, top sources/targets, event feed, alert-only vs enforce badge). Retention: `NETWORK_EVENT_RETENTION_DAYS`.
 
+Phase 2 baselines: `scripts/netsec/traffic_sampler.py` reads count-only nftables sets (`ovs-stats.nft`, separate `inet ovs_stats` table, policy accept) every 10 s and emits a `traffic_sample` line every 5 min (per game IP, per IP:proto:port, and busiest single source). These go to `traffic_samples` (scope `ip`/`port`/`node`). `/network/baseline` (`services/baseline_service.py`) shows p50/p95/p99 and advisory suggested thresholds: `max(p99 peak × 2, highest peak × 1.25)`, withheld until `BASELINE_MIN_COVERAGE_DAYS` (7). Percentiles run in SQL (`percentile_cont`) on Postgres, in Python elsewhere. Retention: `TRAFFIC_SAMPLE_RETENTION_DAYS`.
+
 ### Background tasks (main.py startup; all failure-isolated, single-process)
 
 - **Agent dead-silence sweep** — every `AGENT_SILENCE_SWEEP_SECONDS` (60): agents silent past `AGENT_SILENCE_THRESHOLD_MINUTES` (5) get ONE HIGH alert per outage episode (dedup key embeds `last_seen`). Kill-switch `AGENT_SILENCE_ALERTING_ENABLED`.
@@ -136,7 +138,7 @@ Note for scaling: these are per-process; revisit before running multiple uvicorn
 
 ### Database (PostgreSQL)
 
-SQLAlchemy models in `api/app/models.py`. Tables: `logs`, `metrics`, `alerts`, `alert_assessments`, `agent_records`, `activity_audit`, `soar_action_executions`, `ai_alert_triages`, `system_health_rules`, `server_sessions`, `users`, `clients`, `notification_channels`, `notification_deliveries`, `detection_rule_overrides`, `network_events`, plus legacy `detection_rules`/`rule_matches`. Startup migrations in `main.py` are raw idempotent SQL (Postgres only) — add new columns/tables there AND to the models.
+SQLAlchemy models in `api/app/models.py`. Tables: `logs`, `metrics`, `alerts`, `alert_assessments`, `agent_records`, `activity_audit`, `soar_action_executions`, `ai_alert_triages`, `system_health_rules`, `server_sessions`, `users`, `clients`, `notification_channels`, `notification_deliveries`, `detection_rule_overrides`, `network_events`, `traffic_samples`, plus legacy `detection_rules`/`rule_matches`. Startup migrations in `main.py` are raw idempotent SQL (Postgres only) — add new columns/tables there AND to the models.
 
 ### HTML Routes (all under the role-aware shell in `templates/base.html`)
 
@@ -144,7 +146,7 @@ SQLAlchemy models in `api/app/models.py`. Tables: `logs`, `metrics`, `alerts`, `
 |---|---|---|
 | `/dashboard` `/alerts` `/alerts/{id}/investigation` `/agents` `/agents/{id}` `/logs` | all roles | core SOC pages |
 | `/agents/deploy` | admin | agent registration wizard (`/agents/new` redirects) |
-| `/network` `/soar/history` `/soar/actions` `/ai-triage` `/clients` `/clients/{id}` `/detection/mitre` | admin+analyst | (`/detection/rules` analyst read, admin toggle) |
+| `/network` `/network/baseline` `/soar/history` `/soar/actions` `/ai-triage` `/clients` `/clients/{id}` `/detection/mitre` | admin+analyst | (`/detection/rules` analyst read, admin toggle) |
 | `/audit` `/notifications` `/settings` `/settings/users` | admin | (`/rules`, `/soar/settings`, `/system-health-rules` redirect into the new pages) |
 
 JSON APIs live under `/api/…` in routers: `api_metrics`, `soar`, `ai_triage`, `settings`, `system_health_rules`, `audit`, `notifications`, `users`, `clients`, `portal`, `rules` (detection), `agents`, `collector`.
