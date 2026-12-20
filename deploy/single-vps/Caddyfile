@@ -1,0 +1,7 @@
+# Automatic HTTPS (Let's Encrypt) for the SIEM domain. Port 80 must be open
+# for the certificate challenge; DNS for SIEM_DOMAIN must point here directly
+# (Cloudflare "DNS only", not proxied).
+{$SIEM_DOMAIN} {
+	encode gzip
+	reverse_proxy api:8000
+}

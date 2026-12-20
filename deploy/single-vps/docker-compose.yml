@@ -1,0 +1,74 @@
+# Lean single-VPS deployment: API + Postgres + Caddy (automatic HTTPS).
+# No OpenSearch / Data Prepper / OpenSearch Dashboards (they need several GB
+# of RAM). Postgres is never published; the API is reachable only through
+# Caddy on 443. See README.md in this folder.
+#
+#   cd deploy/single-vps && docker compose up -d --build
+#   (or ../../docker-compose-v2 up -d --build)
+
+services:
+  db:
+    image: postgres:13
+    container_name: ovs_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ovs
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/single-vps/.env}
+      POSTGRES_DB: siemdb
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ovs -d siemdb"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    # Small box: cap memory so Postgres can't starve the mail service.
+    mem_limit: 512m
+
+  api:
+    build:
+      context: ../../api
+    container_name: ovs_api
+    restart: unless-stopped
+    env_file:
+      - ../../api/.env
+    environment:
+      DATABASE_URL: postgresql://ovs:${POSTGRES_PASSWORD}@db:5432/siemdb
+      DATA_PREPPER_URL: ""          # pipeline not deployed here
+      SIEM_SERVER_ADDRESS: https://${SIEM_DOMAIN:?set SIEM_DOMAIN in deploy/single-vps/.env}
+      ALLOWED_ORIGINS: https://${SIEM_DOMAIN}
+      SESSION_COOKIE_SECURE: "true"
+    # Trust X-Forwarded-Proto from Caddy (the only thing that can reach :8000)
+    # so the app sees https for cookies, CSRF and installer URLs.
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000",
+              "--proxy-headers", "--forwarded-allow-ips", "*"]
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ../../api/downloads:/app/downloads
+    ports:
+      - "127.0.0.1:8000:8000"       # local debugging only; not public
+    mem_limit: 512m
+
+  caddy:
+    image: caddy:2
+    container_name: ovs_caddy
+    restart: unless-stopped
+    environment:
+      SIEM_DOMAIN: ${SIEM_DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - api
+    mem_limit: 128m
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

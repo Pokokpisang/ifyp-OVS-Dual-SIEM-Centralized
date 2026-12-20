@@ -233,3 +233,12 @@ def test_ingest_netsec_store_failure_returns_503(mock_detect, mock_forward):
 
     assert r.status_code == 503  # agent keeps the event in its offline queue
     mock_detect.assert_not_called()
+
+
+def test_forward_skipped_when_data_prepper_disabled(monkeypatch):
+    """Single-VPS deployments set DATA_PREPPER_URL="" — no HTTP call at all."""
+    from app.routers import collector
+    monkeypatch.setattr(collector, "DATA_PREPPER_URL", "")
+    with patch("app.routers.collector.httpx.AsyncClient") as client:
+        asyncio.get_event_loop().run_until_complete(collector.forward_to_data_prepper({"a": 1}))
+    client.assert_not_called()

@@ -30,6 +30,10 @@ async def process_log_for_alerts(payload: dict):
         db_session.close()
 
 async def forward_to_data_prepper(payload: dict):
+    # Empty DATA_PREPPER_URL = OpenSearch pipeline not deployed (e.g. the
+    # single-VPS setup in deploy/single-vps): skip instead of failing per event.
+    if not DATA_PREPPER_URL:
+        return
     async with httpx.AsyncClient() as client:
         try:
             # Data prepper http source accepts arrays of JSONs
