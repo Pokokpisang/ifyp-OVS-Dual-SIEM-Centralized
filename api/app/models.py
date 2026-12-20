@@ -383,6 +383,12 @@ class TrafficSample(Base):
     pps_max        = Column(Float, nullable=True)
     bps_avg        = Column(Float, nullable=True)
     bps_max        = Column(Float, nullable=True)
+    # Outbound from the game IP / port (scope ip|port). NULL from samplers
+    # older than the in/out counters.
+    out_pps_avg    = Column(Float, nullable=True)
+    out_pps_max    = Column(Float, nullable=True)
+    out_bps_avg    = Column(Float, nullable=True)
+    out_bps_max    = Column(Float, nullable=True)
     src_active_max = Column(Integer, nullable=True)                # scope=node
     src_top_ip     = Column(String, nullable=True)                 # scope=node
     src_top_pps    = Column(Float, nullable=True)                  # scope=node

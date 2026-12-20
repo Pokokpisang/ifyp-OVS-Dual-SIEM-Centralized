@@ -97,6 +97,11 @@ class _Rates(BaseModel):
 
 class _IpRates(_Rates):
     dest_ip: str
+    # Outbound from this IP (or port). Absent from older samplers.
+    out_pps: Optional[float] = Field(default=None, ge=0)
+    out_pps_max: Optional[float] = Field(default=None, ge=0)
+    out_bps: Optional[float] = Field(default=None, ge=0)
+    out_bps_max: Optional[float] = Field(default=None, ge=0)
 
     @field_validator("dest_ip", mode="before")
     @classmethod
@@ -169,15 +174,20 @@ def store_samples(db: Session, batch: TrafficSampleBatch, agent_meta: dict) -> i
         "agent_id": agent_meta.get("agent_id"),
         "node": agent_meta.get("agent_name") or agent_meta.get("hostname"),
     }
+    def _out(r):
+        return {"out_pps_avg": r.out_pps, "out_pps_max": r.out_pps_max,
+                "out_bps_avg": r.out_bps, "out_bps_max": r.out_bps_max}
+
     rows = [
         models.TrafficSample(**common, scope="ip", dest_ip=r.dest_ip,
-                             pps_avg=r.pps, pps_max=r.pps_max, bps_avg=r.bps, bps_max=r.bps_max)
+                             pps_avg=r.pps, pps_max=r.pps_max, bps_avg=r.bps, bps_max=r.bps_max,
+                             **_out(r))
         for r in batch.ips
     ]
     rows += [
         models.TrafficSample(**common, scope="port", dest_ip=r.dest_ip, protocol=r.protocol,
                              dest_port=r.dest_port, pps_avg=r.pps, pps_max=r.pps_max,
-                             bps_avg=r.bps, bps_max=r.bps_max)
+                             bps_avg=r.bps, bps_max=r.bps_max, **_out(r))
         for r in batch.ports
     ]
     rows.append(models.TrafficSample(
@@ -371,32 +381,40 @@ TRAFFIC_MAX_POINTS = 288
 
 
 def build_traffic(db: Session, *, hours: int = 24, node: Optional[str] = None) -> dict:
-    """Inbound traffic to the watched (game) IPs, from `traffic_samples`.
+    """Traffic to and from the watched (game) IPs, from `traffic_samples`.
 
-    One sample window holds one `ip`-scope row per watched IP; a node's total
-    for that window is the sum over its IPs. Returns per-node latest values,
-    the range peak, and a bucketed time series for the chart. Everything is
-    measured on the node by nftables counters; nothing here is estimated.
+    One sample window holds one `ip`-scope row per watched IP (inbound, plus
+    outbound from samplers that count it); a node's total for that window is
+    the sum over its IPs. Returns per-node latest values with a per-IP and
+    per-port breakdown, range peaks, and bucketed time series for the chart
+    (per node; per IP too when *node* is set). Everything is measured on the
+    node by nftables counters; nothing here is estimated.
     """
     now = datetime.utcnow()
     since = now - timedelta(hours=hours)
     S = models.TrafficSample
 
     q = db.query(S.node, S.agent_id, S.timestamp, S.dest_ip, S.pps_avg, S.pps_max,
-                 S.bps_avg, S.bps_max).filter(S.scope == "ip", S.timestamp >= since)
+                 S.bps_avg, S.bps_max, S.out_pps_avg, S.out_bps_avg).filter(
+        S.scope == "ip", S.timestamp >= since)
     if node:
         q = q.filter(S.node == node)
 
     windows: dict = {}   # (node, ts) -> aggregate for one sample window
-    for n, agent_id, ts, ip, pps, pps_max, bps, bps_max in q.all():
+    for n, agent_id, ts, ip, pps, pps_max, bps, bps_max, out_pps, out_bps in q.all():
         w = windows.setdefault((n, ts), {"agent_id": agent_id, "pps": 0.0, "bps": 0.0,
-                                         "pps_max": 0.0, "bps_max": 0.0, "ips": set()})
+                                         "pps_max": 0.0, "bps_max": 0.0,
+                                         "out_pps": None, "out_bps": None, "ips": {}})
         w["pps"] += pps or 0.0
         w["bps"] += bps or 0.0
         w["pps_max"] = max(w["pps_max"], pps_max or 0.0)
         w["bps_max"] = max(w["bps_max"], bps_max or 0.0)
+        if out_pps is not None or out_bps is not None:
+            w["out_pps"] = (w["out_pps"] or 0.0) + (out_pps or 0.0)
+            w["out_bps"] = (w["out_bps"] or 0.0) + (out_bps or 0.0)
         if ip:
-            w["ips"].add(ip)
+            w["ips"][ip] = {"pps": pps or 0.0, "bps": bps or 0.0, "pps_max": pps_max or 0.0,
+                            "out_pps": out_pps, "out_bps": out_bps}
 
     # Source-side context (busiest single source) from the node-scope rows.
     src_q = db.query(S.node, S.timestamp, S.src_active_max, S.src_top_ip, S.src_top_pps).filter(
@@ -410,8 +428,31 @@ def build_traffic(db: Session, *, hours: int = 24, node: Optional[str] = None) -
         per_node.setdefault(n, []).append((ts, w))
 
     bucket_s = max(300, int(hours * 3600 / TRAFFIC_MAX_POINTS))
+
+    def _bucketed(rows, pick):
+        """[(ts, {pps, bps, out_pps, out_bps})] -> chart points (bucket means)."""
+        buckets: dict = {}
+        for ts, v in rows:
+            key = calendar.timegm(ts.utctimetuple()) // bucket_s * bucket_s  # naive = UTC
+            b = buckets.setdefault(key, [0.0, 0.0, 0.0, 0.0, 0, 0])
+            b[0] += v["pps"]
+            b[1] += v["bps"]
+            b[4] += 1
+            if v["out_pps"] is not None:
+                b[2] += v["out_pps"]
+                b[3] += v["out_bps"] or 0.0
+                b[5] += 1
+        return [
+            {"t": datetime.fromtimestamp(k, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+             "pps": round(b[0] / b[4], 1), "mbps": round(b[1] / b[4] / 1e6, 3),
+             "out_pps": round(b[2] / b[5], 1) if b[5] else None,
+             "out_mbps": round(b[3] / b[5] / 1e6, 3) if b[5] else None}
+            for k, b in sorted(buckets.items())
+        ]
+
     nodes_out = {}
     series = []
+    ip_series = []
     peak = None
     for n in sorted(per_node):
         rows = per_node[n]
@@ -424,13 +465,28 @@ def build_traffic(db: Session, *, hours: int = 24, node: Optional[str] = None) -
         node_peak_total = max(w["pps"] for _, w in rows)
         node_peak_pps = max(w["pps_max"] for _, w in rows)
         node_peak_bps = max(w["bps_max"] for _, w in rows)
+        ip_peaks: dict = {}
+        for _, w in rows:
+            for ip, v in w["ips"].items():
+                ip_peaks[ip] = max(ip_peaks.get(ip, 0.0), v["pps_max"])
+        ips_detail = [
+            {"ip": ip, "pps": v["pps"], "mbps": v["bps"] / 1e6,
+             "out_pps": v["out_pps"],
+             "out_mbps": (v["out_bps"] / 1e6) if v["out_bps"] is not None else None,
+             "peak_pps": ip_peaks.get(ip, 0.0)}
+            for ip, v in sorted(last_w["ips"].items(), key=lambda kv: -kv[1]["pps"])
+        ]
         nodes_out[n] = {
             "agent_id": last_w["agent_id"],
             "last_sample": last_ts,
             "fresh": age <= TRAFFIC_FRESH_SECONDS,
             "pps": last_w["pps"],
             "mbps": last_w["bps"] / 1e6,
+            "out_pps": last_w["out_pps"],
+            "out_mbps": (last_w["out_bps"] / 1e6) if last_w["out_bps"] is not None else None,
             "ips": sorted(last_w["ips"]),
+            "ips_detail": ips_detail,
+            "ports": _latest_ports(db, n, last_ts),
             "peak_total_pps": node_peak_total,
             "peak_pps": node_peak_pps,
             "peak_mbps": node_peak_bps / 1e6,
@@ -441,30 +497,67 @@ def build_traffic(db: Session, *, hours: int = 24, node: Optional[str] = None) -
         if peak is None or node_peak_pps > peak["pps"]:
             peak = {"pps": node_peak_pps, "node": n}
 
-        # Bucket for the chart: mean of the window totals in each bucket.
-        buckets: dict = {}
-        for ts, w in rows:
-            key = calendar.timegm(ts.utctimetuple()) // bucket_s * bucket_s  # naive = UTC
-            b = buckets.setdefault(key, [0.0, 0.0, 0])
-            b[0] += w["pps"]
-            b[1] += w["bps"]
-            b[2] += 1
-        series.append({
-            "node": n,
-            "points": [
-                {"t": datetime.fromtimestamp(k, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-                 "pps": round(b[0] / b[2], 1), "mbps": round(b[1] / b[2] / 1e6, 3)}
-                for k, b in sorted(buckets.items())
-            ],
-        })
+        series.append({"node": n, "points": _bucketed(rows, None)})
+
+        if node:
+            # One line per IP of the selected node (busiest first). Past four
+            # lines the rest fold into "other IPs" so colours stay distinct.
+            totals: dict = {}
+            for _, w in rows:
+                for ip, v in w["ips"].items():
+                    totals[ip] = totals.get(ip, 0.0) + v["pps"]
+            ranked = sorted(totals, key=lambda ip: -totals[ip])
+            keep = ranked if len(ranked) <= 4 else ranked[:3]
+            for ip in keep:
+                pts = [(ts, w["ips"][ip]) for ts, w in rows if ip in w["ips"]]
+                ip_series.append({"node": ip, "points": _bucketed(pts, None)})
+            rest = [ip for ip in ranked if ip not in keep]
+            if rest:
+                pts = []
+                for ts, w in rows:
+                    vals = [w["ips"][ip] for ip in rest if ip in w["ips"]]
+                    if vals:
+                        outs = [v for v in vals if v["out_pps"] is not None]
+                        pts.append((ts, {
+                            "pps": sum(v["pps"] for v in vals), "bps": sum(v["bps"] for v in vals),
+                            "out_pps": sum(v["out_pps"] for v in outs) if outs else None,
+                            "out_bps": sum(v["out_bps"] or 0.0 for v in outs) if outs else None,
+                        }))
+                ip_series.append({"node": f"{len(rest)} other IPs", "points": _bucketed(pts, None)})
 
     fresh = [v for v in nodes_out.values() if v["fresh"]]
+    fresh_out = [v for v in fresh if v["out_mbps"] is not None]
     return {
         "nodes": nodes_out,
         "series": series,
+        "ip_series": ip_series,
+        "has_out": any(v["out_mbps"] is not None for v in nodes_out.values()),
         "peak": peak,
         "bucket_seconds": bucket_s,
         "now_pps": sum(v["pps"] for v in fresh) if fresh else None,
         "now_mbps": sum(v["mbps"] for v in fresh) if fresh else None,
+        "now_out_mbps": sum(v["out_mbps"] for v in fresh_out) if fresh_out else None,
         "fresh_nodes": len(fresh),
     }
+
+
+TRAFFIC_PORTS_SHOWN = 10
+
+
+def _latest_ports(db: Session, node_name: str, ts: datetime) -> list:
+    """Busiest game ports (by inbound pps) in a node's newest sample window."""
+    S = models.TrafficSample
+    rows = (
+        db.query(S.dest_ip, S.protocol, S.dest_port, S.pps_avg, S.pps_max, S.bps_avg,
+                 S.out_pps_avg, S.out_bps_avg)
+        .filter(S.scope == "port", S.node == node_name, S.timestamp == ts)
+        .order_by(S.pps_avg.desc())
+        .limit(TRAFFIC_PORTS_SHOWN)
+        .all()
+    )
+    return [
+        {"ip": ip, "protocol": proto, "port": port, "pps": pps or 0.0, "peak_pps": pps_max or 0.0,
+         "mbps": (bps or 0.0) / 1e6, "out_pps": out_pps,
+         "out_mbps": (out_bps / 1e6) if out_bps is not None else None}
+        for ip, proto, port, pps, pps_max, bps, out_pps, out_bps in rows
+    ]

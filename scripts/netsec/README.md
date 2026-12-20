@@ -99,13 +99,22 @@ and never reach the detection engine.
    sudo systemctl daemon-reload && sudo systemctl enable --now ovs-netsec-traffic-sampler
    journalctl -u ovs-netsec-traffic-sampler -n 5   # "watching <your game IPs>"
    ```
-   It adds a separate `inet ovs_stats` table with one count-only chain
-   (prerouting, raw priority, policy accept, no drop anywhere), so it sees game
-   traffic before Docker's DNAT. It watches every public IPv4 on the host; set
+   It adds a separate `inet ovs_stats` table with two count-only chains
+   (policy accept, no drop anywhere): prerouting at raw priority sees inbound
+   game traffic before Docker's DNAT, and postrouting at priority 300 sees
+   outbound traffic after Docker's SNAT/masquerade, so both directions are
+   counted by public game IP and port. It watches every public IPv4 on the host; set
    `OVS_GAME_IPS=...` in `/etc/default/ovs-netsec` to narrow that. Every
    5 minutes it writes one `traffic_sample` line. Stopping the service deletes
    the table. Results: **Network → Baselines** in the SIEM; suggested
    thresholds appear after 7 days (`BASELINE_MIN_COVERAGE_DAYS`).
+
+**Updating the sampler** (for example to get outbound and per-port numbers):
+copy the new `traffic_sampler.py` and `ovs-stats.nft` with the same
+`install` lines, run `sudo nft -c -f /opt/ovs/netsec/ovs-stats.nft`, then
+`sudo systemctl restart ovs-netsec-traffic-sampler`. The table is rebuilt on
+start; samples written by an older sampler simply have no outbound columns
+and show "—" for out.
 
 The nftables timer is for Phase 3+ only, once the `ovs_ddos_block` set exists.
 Until then it exits quietly; there is no need to enable it.
@@ -115,7 +124,8 @@ Until then it exits quietly; there is no need to enable it.
 - **ovs-stats.nft** was checked with `nft -c` and run against real UDP
   traffic on nftables 1.0.9. The nodes run Ubuntu 22.04 (nftables 1.0.2):
   run `sudo nft -c -f /opt/ovs/netsec/ovs-stats.nft` before enabling the
-  service. Each packet to a game IP updates two dynamic sets; during a
+  service. Each packet to a game IP updates three dynamic sets, and each
+  packet from one updates two; during a
   spoofed flood the source set fills at 65,536 entries and simply stops
   adding, which does not affect traffic.
 

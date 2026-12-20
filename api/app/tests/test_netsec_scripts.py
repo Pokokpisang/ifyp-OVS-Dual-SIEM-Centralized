@@ -127,6 +127,45 @@ def test_sampler_window_event_is_accepted_by_server():
     assert parsed.window == 20 and len(parsed.ports) == 2
 
 
+def test_sampler_window_counts_in_and_out_per_ip_and_port():
+    ts = _load("traffic_sampler")
+    w = ts.Window()
+    gip = "139.99.71.14"
+    # 10 s tick: inbound 1,500 pkts to the IP in total (incl. 500 ICMP that no
+    # port sees), 1,000 of them to udp/25565; outbound 1,200 pkts from the IP,
+    # 900 from udp/25565 and 300 from an ephemeral client port.
+    w.add_tick({(gip, "udp", 25565): (1000, 100000)}, {"203.0.113.9": (1000, 0)}, 10,
+               in_d={gip: (1500, 150000)}, out_d={gip: (1200, 960000)},
+               sport_d={(gip, "udp", 25565): (900, 720000), (gip, "tcp", 51234): (300, 240000)})
+    ev = w.to_event()
+    ip = ev["ips"][0]
+    assert ip["dest_ip"] == gip and ip["pps"] == pytest.approx(150)      # all protocols
+    assert ip["out_pps"] == pytest.approx(120) and ip["out_bps"] == pytest.approx(960000 * 8 / 10)
+    assert [p["dest_port"] for p in ev["ports"]] == [25565]              # no ephemeral port
+    assert ev["ports"][0]["out_pps"] == pytest.approx(90)
+
+    parsed = netsec_service.parse_line(json.dumps(ev))
+    assert parsed.ips[0].out_pps == pytest.approx(120)
+
+
+def test_sampler_window_without_outbound_keeps_old_line_shape():
+    ts = _load("traffic_sampler")
+    w = ts.Window()
+    w.add_tick({("139.99.36.18", "udp", 25702): (2000, 256000)}, {}, 10)
+    ev = w.to_event()
+    assert not any(k.startswith("out_") for k in ev["ips"][0])
+    assert not any(k.startswith("out_") for k in ev["ports"][0])
+
+
+def test_stats_nft_counts_outbound_after_nat():
+    text = (_DIR / "ovs-stats.nft").read_text()
+    assert "hook postrouting priority 300; policy accept;" in text   # after srcnat (100)
+    assert "update @out4 { ip saddr counter }" in text
+    assert "update @in4 { ip daddr counter }" in text
+    rules = [l for l in text.splitlines() if l.strip() and not l.strip().startswith("#")]
+    assert not any(v in l for l in rules for v in ("drop", "reject"))   # count only
+
+
 def test_emit_creates_group_writable_feed(tmp_path, monkeypatch):
     """FastNetMon runs its hook as the `fastnetmon` user while the sampler
     runs as root; whoever creates the feed must leave it group-writable or
