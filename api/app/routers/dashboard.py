@@ -347,6 +347,25 @@ def view_network(
 
 
 @router.get(
+    "/network/baseline",
+    response_class=HTMLResponse,
+    dependencies=[Depends(require_analyst_html)],
+)
+def view_network_baseline(
+    request: Request,
+    database: Session = Depends(db.get_db),
+    days: int = 14,
+    node: Optional[str] = None,
+):
+    """Traffic baselines and suggested thresholds (Phase 2 tuning). Read-only
+    and advisory: operators copy the numbers into node configs themselves."""
+    from ..services import baseline_service
+    days = days if days in (1, 7, 14, 30) else 14
+    ctx = baseline_service.build_baseline_view(database, days=days, node=node or None)
+    return templates.TemplateResponse("network_baseline.html", {"request": request, **ctx})
+
+
+@router.get(
     "/ai-triage",
     response_class=HTMLResponse,
     dependencies=[Depends(require_analyst_html)],

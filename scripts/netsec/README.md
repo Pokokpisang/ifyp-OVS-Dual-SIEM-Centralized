@@ -17,6 +17,7 @@ Phases 0 to 2 every event is `action=alert`, `mode=alert_only`.
 | `crowdsec-file-ovs.yaml` | CrowdSec file notification plugin | `/etc/crowdsec/notifications/` |
 | `nftables_summary.py` + `ovs-netsec-nft-summary.{service,timer}` | nftables block set (Phase 3+) | `/opt/ovs/netsec/`, `/etc/systemd/system/` |
 | `logrotate-ovs-netsec` | rotation for the feed | `/etc/logrotate.d/ovs-netsec` |
+| `traffic_sampler.py` + `ovs-stats.nft` + `ovs-netsec-traffic-sampler.service` | traffic baselines (count only) | `/opt/ovs/netsec/`, `/etc/systemd/system/` |
 
 ## Event line format
 
@@ -71,10 +72,33 @@ and never reach the detection engine.
 5. Check the feed: `sudo tail -f /var/log/ovs/netsec.jsonl`, then the Network
    page in the SIEM.
 
+6. **Traffic baselines (all four nodes, start on day one of Phase 0).**
+   ```bash
+   sudo install -m 755 traffic_sampler.py /opt/ovs/netsec/
+   sudo install -m 644 ovs-stats.nft /opt/ovs/netsec/
+   sudo install -m 644 ovs-netsec-traffic-sampler.service /etc/systemd/system/
+   sudo systemctl daemon-reload && sudo systemctl enable --now ovs-netsec-traffic-sampler
+   journalctl -u ovs-netsec-traffic-sampler -n 5   # "watching <your game IPs>"
+   ```
+   It adds a separate `inet ovs_stats` table with one count-only chain
+   (prerouting, raw priority, policy accept, no drop anywhere), so it sees game
+   traffic before Docker's DNAT. It watches every public IPv4 on the host; set
+   `OVS_GAME_IPS=...` in `/etc/default/ovs-netsec` to narrow that. Every
+   5 minutes it writes one `traffic_sample` line. Stopping the service deletes
+   the table. Results: **Network → Baselines** in the SIEM; suggested
+   thresholds appear after 7 days (`BASELINE_MIN_COVERAGE_DAYS`).
+
 The nftables timer is for Phase 3+ only, once the `ovs_ddos_block` set exists.
 Until then it exits quietly; there is no need to enable it.
 
 ## To verify on the installed versions
+
+- **ovs-stats.nft** was checked with `nft -c` and run against real UDP
+  traffic on nftables 1.0.9. The nodes run Ubuntu 22.04 (nftables 1.0.2):
+  run `sudo nft -c -f /opt/ovs/netsec/ovs-stats.nft` before enabling the
+  service. Each packet to a game IP updates two dynamic sets; during a
+  spoofed flood the source set fills at 65,536 entries and simply stops
+  adding, which does not affect traffic.
 
 - **FastNetMon target vs source.** FastNetMon's notify script receives the
   *protected* host IP (the victim on this node), not the attacker. The script
@@ -87,8 +111,8 @@ Until then it exits quietly; there is no need to enable it.
   plugin's default. Check one line with
   `cscli notifications test ovs_netsec` after install.
 - **nftables JSON.** `nftables_summary.py` reads `expires` and `counter` per
-  element; confirm with `nft -j list set inet ovs ovs_ddos_block` when the set
-  is created.
+  element (the same shape the traffic sampler was tested against); confirm
+  with `nft -j list set inet ovs ovs_ddos_block` when the set is created.
 
 Docs: [FastNetMon notify script](https://fastnetmon.com/notify-script-in-bash),
 [CrowdSec file plugin](https://docs.crowdsec.net/docs/local_api/notification_plugins/file).

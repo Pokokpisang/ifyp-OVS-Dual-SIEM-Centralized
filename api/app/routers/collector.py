@@ -86,7 +86,7 @@ async def collect_agent_logs(
         event = netsec_service.parse_line(payload.get("message", ""))
         if event is not None:
             try:
-                netsec_service.store_event(database, event, agent_meta)
+                netsec_service.store(database, event, agent_meta)
             except Exception as e:
                 database.rollback()
                 print(f"Failed to save netsec event: {e}")

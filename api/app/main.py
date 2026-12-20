@@ -180,6 +180,29 @@ def run_startup_migrations():
         "CREATE INDEX IF NOT EXISTS ix_network_events_timestamp ON network_events (timestamp)",
         "CREATE INDEX IF NOT EXISTS ix_network_events_agent_ts ON network_events (agent_id, timestamp)",
         "CREATE INDEX IF NOT EXISTS ix_network_events_source_ip ON network_events (source_ip)",
+        # Traffic baselines (Phase 2 tuning) from traffic_sampler.py
+        (
+            "CREATE TABLE IF NOT EXISTS traffic_samples ("
+            "  id SERIAL PRIMARY KEY,"
+            "  timestamp TIMESTAMP NOT NULL,"
+            "  window_seconds INTEGER NOT NULL,"
+            "  agent_id VARCHAR,"
+            "  node VARCHAR,"
+            "  scope VARCHAR NOT NULL,"
+            "  dest_ip VARCHAR,"
+            "  protocol VARCHAR,"
+            "  dest_port INTEGER,"
+            "  pps_avg DOUBLE PRECISION,"
+            "  pps_max DOUBLE PRECISION,"
+            "  bps_avg DOUBLE PRECISION,"
+            "  bps_max DOUBLE PRECISION,"
+            "  src_active_max INTEGER,"
+            "  src_top_ip VARCHAR,"
+            "  src_top_pps DOUBLE PRECISION"
+            ")"
+        ),
+        "CREATE INDEX IF NOT EXISTS ix_traffic_samples_timestamp ON traffic_samples (timestamp)",
+        "CREATE INDEX IF NOT EXISTS ix_traffic_samples_scope_ts ON traffic_samples (scope, timestamp)",
     ]
     with db.engine.connect() as conn:
         for sql in migrations:

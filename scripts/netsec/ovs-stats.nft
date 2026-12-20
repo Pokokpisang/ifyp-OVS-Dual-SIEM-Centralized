@@ -1,0 +1,36 @@
+# OVS traffic baseline counters (Phase 0-2). COUNT ONLY: policy accept, no
+# drop/reject anywhere. Hooks prerouting at raw priority so it sees game
+# traffic before Docker's DNAT (Pterodactyl Wings containers).
+#
+# Loaded by traffic_sampler.py at start (`nft -f`), which then fills
+# @game_ips4 with this host's public IPv4 addresses (or OVS_GAME_IPS).
+# Remove with:  nft delete table inet ovs_stats
+table inet ovs_stats
+delete table inet ovs_stats
+table inet ovs_stats {
+	set game_ips4 {
+		type ipv4_addr
+	}
+
+	# One element per (game IP, protocol, port) with a packet/byte counter.
+	set dport4 {
+		type ipv4_addr . inet_proto . inet_service
+		size 8192
+		flags dynamic,timeout
+		timeout 10m
+	}
+
+	# One element per source IP talking to a game IP (busiest-source stats).
+	set src4 {
+		type ipv4_addr
+		size 65536
+		flags dynamic,timeout
+		timeout 2m
+	}
+
+	chain pre {
+		type filter hook prerouting priority raw; policy accept;
+		ip daddr @game_ips4 meta l4proto { tcp, udp } update @dport4 { ip daddr . meta l4proto . th dport counter }
+		ip daddr @game_ips4 update @src4 { ip saddr counter }
+	}
+}

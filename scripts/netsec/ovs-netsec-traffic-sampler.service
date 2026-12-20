@@ -1,0 +1,17 @@
+[Unit]
+Description=OVS netsec: traffic baseline sampler (count-only nftables counters)
+After=network-online.target nftables.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+# Optional: OVS_GAME_IPS=139.99.x.x,139.99.y.y (default: all public IPv4 on this host)
+EnvironmentFile=-/etc/default/ovs-netsec
+ExecStart=/usr/bin/python3 /opt/ovs/netsec/traffic_sampler.py
+# Removing the counting table on stop leaves no trace in the ruleset.
+ExecStopPost=-/usr/sbin/nft delete table inet ovs_stats
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

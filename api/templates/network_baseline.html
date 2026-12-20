@@ -1,0 +1,189 @@
+{% extends "base.html" %}
+{% block title %}Traffic Baselines · OVS SIEM{% endblock %}
+{% block page_title %}Traffic Baselines{% endblock %}
+
+{% block head %}
+<style>
+  .nm-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .nm-table th { text-align: left; padding: 8px 12px; font-size: 10px; letter-spacing: 0.12em;
+                 text-transform: uppercase; font-weight: 600; white-space: nowrap; }
+  .nm-table td { padding: 8px 12px; white-space: nowrap; vertical-align: middle; }
+  .nm-table th.num, .nm-table td.num { text-align: right; }
+</style>
+{% endblock %}
+
+{% block header_actions %}
+<a href="/network" class="px-3 py-1.5 rounded-md border border-line text-xs text-text-muted hover:bg-hover-dark">← Network events</a>
+{% endblock %}
+
+{% macro n(v, fmt="{:,.0f}") -%}
+{%- if v is none %}<span class="text-text-dim">—</span>{% else %}{{ fmt.format(v) }}{% endif -%}
+{%- endmacro %}
+{% macro mbps(v) -%}
+{%- if v is none %}<span class="text-text-dim">—</span>{% else %}{{ "{:,.1f}".format(v / 1000000) }}{% endif -%}
+{%- endmacro %}
+{% macro cov(r) -%}
+{%- if r.coverage_days < min_coverage_days -%}
+<span class="text-med" title="Need {{ '%g'|format(min_coverage_days) }} days before suggesting a threshold">{{ "%.1f"|format(r.coverage_days) }}d · collecting</span>
+{%- else -%}
+<span class="text-ok">{{ "%.1f"|format(r.coverage_days) }}d</span>
+{%- endif -%}
+{%- endmacro %}
+
+{% block main_content %}
+<div class="flex items-start gap-3 px-6 py-2.5 border-b border-line bg-elev text-xs text-text-muted">
+  <span class="material-symbols-outlined text-[16px] text-info">tune</span>
+  <span>Normal traffic per game IP from each node's count-only nftables counters, in 5-minute windows.
+  Suggested thresholds are advice to copy into FastNetMon or nftables on the node; this page changes nothing.
+  Suggestion = the higher of p99 peak × {{ "%g"|format(peak_multiplier) }} and the highest peak × {{ "%g"|format(max_multiplier) }},
+  shown once a key has {{ "%g"|format(min_coverage_days) }} days of samples.</span>
+</div>
+
+<form method="get" action="/network/baseline" id="bl-filters"
+      class="flex flex-wrap items-end gap-3 px-6 py-3 border-b border-line">
+  <label class="flex flex-col gap-1">
+    <span class="text-[10px] uppercase tracking-widest text-text-dim font-semibold">Window</span>
+    <select name="days" class="bl-auto bg-card-dark border border-line rounded-md text-xs font-mono text-text-main px-2 py-1.5">
+      {% for d in [1, 7, 14, 30] %}<option value="{{ d }}" {% if d == days %}selected{% endif %}>last {{ d }}d</option>{% endfor %}
+    </select>
+  </label>
+  <label class="flex flex-col gap-1">
+    <span class="text-[10px] uppercase tracking-widest text-text-dim font-semibold">Node</span>
+    <select name="node" class="bl-auto bg-card-dark border border-line rounded-md text-xs font-mono text-text-main px-2 py-1.5 min-w-[140px]">
+      <option value="">all nodes</option>
+      {% for nd in nodes %}<option value="{{ nd }}" {% if nd == node %}selected{% endif %}>{{ nd }}</option>{% endfor %}
+    </select>
+  </label>
+  <noscript><button type="submit" class="px-3 py-1.5 rounded-md border border-line text-xs">Apply</button></noscript>
+</form>
+
+{% if not has_data %}
+<div class="px-6 py-12 text-center border-b border-line">
+  <span class="material-symbols-outlined text-[32px] text-text-dim">monitoring</span>
+  <p class="mt-2 text-sm text-text-main font-semibold">No traffic samples yet</p>
+  <p class="mt-1 text-xs text-text-muted max-w-xl mx-auto">Start the traffic sampler on each node
+  (<code class="font-mono">ovs-netsec-traffic-sampler.service</code>, see <code class="font-mono">scripts/netsec/README.md</code>).
+  Samples arrive every 5 minutes; suggestions appear after {{ "%g"|format(min_coverage_days) }} days.</p>
+</div>
+{% endif %}
+
+<!-- Per game IP: what FastNetMon's per-host threshold must clear -->
+<section class="bg-card-dark border-b border-line">
+  <div class="px-6 pt-4 pb-3 border-b border-line">
+    <div class="text-[10px] uppercase tracking-widest text-text-muted font-semibold">Per game IP</div>
+    <h3 class="text-sm font-semibold text-text-main">Incoming traffic per IP <span class="ml-2 text-xs font-mono text-text-dim">{{ ips|length }}</span></h3>
+    <p class="text-[11px] text-text-dim mt-1">Use for FastNetMon <code class="font-mono">threshold_pps</code> / <code class="font-mono">threshold_mbps</code> per host. Peaks are the busiest 10-second rate inside each window.</p>
+  </div>
+  <div class="overflow-x-auto">
+    <table class="nm-table">
+      <thead class="bg-elev text-text-dim border-b border-line">
+        <tr>
+          <th>Node</th><th>Game IP</th><th class="num">Avg pps p50</th><th class="num">Peak pps p95</th>
+          <th class="num">Peak pps p99</th><th class="num">Highest peak pps</th><th class="num">Peak Mbps p99</th>
+          <th class="num">Peak hour (UTC)</th><th>Coverage</th><th class="num">Suggested pps</th><th class="num">Suggested Mbps</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-line">
+        {% for r in ips %}
+        <tr class="hover:bg-hover-dark">
+          <td class="font-mono text-text-main">{{ r.node or "—" }}</td>
+          <td class="font-mono text-text-main">{{ r.dest_ip }}</td>
+          <td class="num font-mono text-text-muted">{{ n(r.pps_avg_p50) }}</td>
+          <td class="num font-mono text-text-muted">{{ n(r.pps_max_p95) }}</td>
+          <td class="num font-mono text-text-main">{{ n(r.pps_max_p99) }}</td>
+          <td class="num font-mono text-text-main">{{ n(r.pps_max_top) }}</td>
+          <td class="num font-mono text-text-muted">{{ mbps(r.bps_max_p99) }}</td>
+          <td class="num font-mono text-text-muted">{% if r.peak_hour is not none %}{{ "%02d:00"|format(r.peak_hour) }}{% else %}—{% endif %}</td>
+          <td class="font-mono text-xs">{{ cov(r) }}</td>
+          <td class="num font-mono font-semibold text-primary">{{ n(r.suggested_pps) }}</td>
+          <td class="num font-mono font-semibold text-primary">{{ n(r.suggested_mbps) }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="11" class="text-center py-6 text-text-dim">No per-IP samples in this window.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- Single busiest source: what a per-source limit must allow (NAT risk) -->
+<section class="bg-card-dark border-b border-line">
+  <div class="px-6 pt-4 pb-3 border-b border-line">
+    <div class="text-[10px] uppercase tracking-widest text-text-muted font-semibold">Per source</div>
+    <h3 class="text-sm font-semibold text-text-main">Busiest single source per node</h3>
+    <p class="text-[11px] text-text-dim mt-1">The most packets one source IP sent in 10 seconds. Players behind one school or CGNAT address show up here as a single heavy source; a per-source limit below the highest value would ban them.</p>
+  </div>
+  <div class="overflow-x-auto">
+    <table class="nm-table">
+      <thead class="bg-elev text-text-dim border-b border-line">
+        <tr>
+          <th>Node</th><th class="num">Top source pps p50</th><th class="num">p95</th><th class="num">p99</th>
+          <th class="num">Highest</th><th class="num">Most sources at once</th><th>Coverage</th><th class="num">Suggested per-source pps</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-line">
+        {% for r in sources %}
+        <tr class="hover:bg-hover-dark">
+          <td class="font-mono text-text-main">{{ r.node or "—" }}</td>
+          <td class="num font-mono text-text-muted">{{ n(r.src_top_pps_p50) }}</td>
+          <td class="num font-mono text-text-muted">{{ n(r.src_top_pps_p95) }}</td>
+          <td class="num font-mono text-text-main">{{ n(r.src_top_pps_p99) }}</td>
+          <td class="num font-mono text-text-main">{{ n(r.src_top_pps_top) }}</td>
+          <td class="num font-mono text-text-muted">{{ n(r.src_active_max_top) }}</td>
+          <td class="font-mono text-xs">{{ cov(r) }}</td>
+          <td class="num font-mono font-semibold text-primary">{{ n(r.suggested_src_pps) }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8" class="text-center py-6 text-text-dim">No source samples in this window.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- Per port: which game servers drive the load -->
+<section class="bg-card-dark">
+  <div class="px-6 pt-4 pb-3 border-b border-line">
+    <div class="text-[10px] uppercase tracking-widest text-text-muted font-semibold">Per port</div>
+    <h3 class="text-sm font-semibold text-text-main">Busiest game ports
+      <span class="ml-2 text-xs font-mono text-text-dim">{{ ports|length }} of {{ ports_total }}</span></h3>
+    <p class="text-[11px] text-text-dim mt-1">Which servers on each IP drive its baseline. Sorted by p99 peak pps.</p>
+  </div>
+  <div class="overflow-x-auto">
+    <table class="nm-table">
+      <thead class="bg-elev text-text-dim border-b border-line">
+        <tr>
+          <th>Node</th><th>Destination</th><th>Proto</th><th class="num">Avg pps p50</th><th class="num">Peak pps p95</th>
+          <th class="num">Peak pps p99</th><th class="num">Highest peak pps</th><th class="num">Peak Mbps p99</th><th class="num">Peak hour (UTC)</th><th>Coverage</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-line">
+        {% for r in ports %}
+        <tr class="hover:bg-hover-dark">
+          <td class="font-mono text-text-main">{{ r.node or "—" }}</td>
+          <td class="font-mono text-text-main">{{ r.dest_ip }}:{{ r.dest_port }}</td>
+          <td class="font-mono text-text-muted">{{ r.protocol }}</td>
+          <td class="num font-mono text-text-muted">{{ n(r.pps_avg_p50) }}</td>
+          <td class="num font-mono text-text-muted">{{ n(r.pps_max_p95) }}</td>
+          <td class="num font-mono text-text-main">{{ n(r.pps_max_p99) }}</td>
+          <td class="num font-mono text-text-main">{{ n(r.pps_max_top) }}</td>
+          <td class="num font-mono text-text-muted">{{ mbps(r.bps_max_p99) }}</td>
+          <td class="num font-mono text-text-muted">{% if r.peak_hour is not none %}{{ "%02d:00"|format(r.peak_hour) }}{% else %}—{% endif %}</td>
+          <td class="font-mono text-xs">{{ cov(r) }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="10" class="text-center py-6 text-text-dim">No per-port samples in this window.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.querySelectorAll("#bl-filters .bl-auto").forEach(function (el) {
+    el.addEventListener("change", function () { document.getElementById("bl-filters").submit(); });
+  });
+</script>
+{% endblock %}
