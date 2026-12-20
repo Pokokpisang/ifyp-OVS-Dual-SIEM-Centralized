@@ -6,8 +6,8 @@ Reads the count-only nftables sets from ovs-stats.nft every SAMPLE_SECONDS,
 turns counter deltas into per-second rates, and every WINDOW_SECONDS appends
 one `traffic_sample` line to the netsec feed:
 
-  - per game IP + protocol + port: average and peak pps/bps
-  - per game IP (all ports):       average and peak pps/bps
+  - per game IP + protocol + port: average and peak pps/bps, in and out
+  - per game IP (all protocols):   average and peak pps/bps, in and out
   - node sources: most active sources at once, and the busiest single source
     (peak pps, and its IP) — what a per-source limit would have to allow
 
@@ -113,6 +113,9 @@ class Window:
         self.seconds = 0.0
         self.ports = {}    # (ip, proto, port) -> [pkts, bytes, peak_pps, peak_bps]
         self.ips = {}      # ip -> same
+        self.ports_out = {}  # outbound, keyed like ports (source port)
+        self.ips_out = {}
+        self.track_out = False
         self.src_active_max = 0
         self.src_top = (None, 0.0)  # (ip, peak pps)
 
@@ -124,7 +127,11 @@ class Window:
         a[2] = max(a[2], pkts / dt)
         a[3] = max(a[3], byts * 8 / dt)
 
-    def add_tick(self, port_d: dict, src_d: dict, dt: float) -> None:
+    def add_tick(self, port_d: dict, src_d: dict, dt: float,
+                 in_d: dict = None, out_d: dict = None, sport_d: dict = None) -> None:
+        """One tick of counter deltas. *in_d* (per-IP, all protocols) is the
+        inbound total when given; otherwise TCP+UDP port sums stand in.
+        *out_d*/*sport_d* are the outbound per-IP and per-source-port deltas."""
         if dt <= 0:
             return
         self.seconds += dt
@@ -134,8 +141,14 @@ class Window:
             t = per_ip.setdefault(ip, [0, 0])
             t[0] += p
             t[1] += b
-        for ip, (p, b) in per_ip.items():
+        for ip, (p, b) in (in_d if in_d is not None else per_ip).items():
             self._add(self.ips, ip, p, b, dt)
+        if out_d is not None:
+            self.track_out = True
+            for ip, (p, b) in out_d.items():
+                self._add(self.ips_out, ip, p, b, dt)
+            for (ip, proto, port), (p, b) in (sport_d or {}).items():
+                self._add(self.ports_out, (ip, proto, int(port)), p, b, dt)
         self.src_active_max = max(self.src_active_max, len(src_d))
         for ip, (p, _b) in src_d.items():
             if p / dt > self.src_top[1]:
@@ -144,17 +157,30 @@ class Window:
     def to_event(self) -> dict:
         secs = self.seconds or 1.0
 
+        zero = [0, 0, 0.0, 0.0]
+
         def row(a):
             return {"pps": round(a[0] / secs, 1), "pps_max": round(a[2], 1),
                     "bps": round(a[1] * 8 / secs, 1), "bps_max": round(a[3], 1)}
 
+        def out_row(a):
+            if not self.track_out:
+                return {}
+            return {"out_" + k: v for k, v in row(a or zero).items()}
+
+        # Ports are game services, so they are picked by inbound traffic; the
+        # outbound figure is what that same port sent back. Outbound-only
+        # ports (ephemeral client ports of the host) are left out.
         ports = sorted(self.ports.items(), key=lambda kv: -kv[1][2])[:MAX_PORT_ENTRIES]
+        ips = sorted(set(self.ips) | set(self.ips_out))
         return {
             "detector": "nftables",
             "event_type": "traffic_sample",
             "window": int(round(self.seconds)),
-            "ips": [{"dest_ip": ip, **row(a)} for ip, a in sorted(self.ips.items())],
-            "ports": [{"dest_ip": ip, "protocol": proto, "dest_port": port, **row(a)}
+            "ips": [{"dest_ip": ip, **row(self.ips.get(ip, zero)), **out_row(self.ips_out.get(ip))}
+                    for ip in ips],
+            "ports": [{"dest_ip": ip, "protocol": proto, "dest_port": port, **row(a),
+                       **out_row(self.ports_out.get((ip, proto, port)))}
                       for (ip, proto, port), a in ports],
             "sources": {
                 "active_max": self.src_active_max,
@@ -175,24 +201,27 @@ def main() -> int:
     setup(game_ips)
     print(f"ovs traffic sampler: watching {', '.join(game_ips)}", flush=True)
 
-    prev_ports, prev_src = read_set("dport4"), read_set("src4")
+    names = ("dport4", "src4", "in4", "out4", "sport4")
+    prev = {n: read_set(n) for n in names}
     last = time.monotonic()
     window, window_start = Window(), last
     while True:
         time.sleep(SAMPLE_SECONDS)
         try:
-            ports, src = read_set("dport4"), read_set("src4")
+            cur = {n: read_set(n) for n in names}
         except Exception as exc:  # table removed or nft hiccup: rebuild next tick
             print(f"ovs traffic sampler: read failed: {exc}", file=sys.stderr, flush=True)
             try:
                 setup(game_ips)
             except Exception:
                 pass
-            prev_ports, prev_src, last = {}, {}, time.monotonic()
+            prev, last = {n: {} for n in names}, time.monotonic()
             continue
         now = time.monotonic()
-        window.add_tick(deltas(prev_ports, ports), deltas(prev_src, src), now - last)
-        prev_ports, prev_src, last = ports, src, now
+        d = {n: deltas(prev[n], cur[n]) for n in names}
+        window.add_tick(d["dport4"], d["src4"], now - last,
+                        in_d=d["in4"], out_d=d["out4"], sport_d=d["sport4"])
+        prev, last = cur, now
         if now - window_start >= WINDOW_SECONDS:
             try:
                 emit(window.to_event())

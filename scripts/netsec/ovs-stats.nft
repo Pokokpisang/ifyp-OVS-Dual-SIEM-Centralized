@@ -1,6 +1,7 @@
 # OVS traffic baseline counters (Phase 0-2). COUNT ONLY: policy accept, no
-# drop/reject anywhere. Hooks prerouting at raw priority so it sees game
-# traffic before Docker's DNAT (Pterodactyl Wings containers).
+# drop/reject anywhere. Inbound hooks prerouting at raw priority so it sees
+# game traffic before Docker's DNAT (Pterodactyl Wings containers); outbound
+# hooks postrouting after NAT so replies show the public game IP.
 #
 # Loaded by traffic_sampler.py at start (`nft -f`), which then fills
 # @game_ips4 with this host's public IPv4 addresses (or OVS_GAME_IPS).
@@ -28,9 +29,41 @@ table inet ovs_stats {
 		timeout 2m
 	}
 
+	# Per game IP totals, all protocols: inbound (by destination) and
+	# outbound (by source, after Docker's SNAT/un-DNAT).
+	set in4 {
+		type ipv4_addr
+		size 256
+		flags dynamic,timeout
+		timeout 10m
+	}
+	set out4 {
+		type ipv4_addr
+		size 256
+		flags dynamic,timeout
+		timeout 10m
+	}
+
+	# Outbound per (game IP, protocol, source port): what each game port sends.
+	set sport4 {
+		type ipv4_addr . inet_proto . inet_service
+		size 8192
+		flags dynamic,timeout
+		timeout 10m
+	}
+
 	chain pre {
 		type filter hook prerouting priority raw; policy accept;
+		ip daddr @game_ips4 update @in4 { ip daddr counter }
 		ip daddr @game_ips4 meta l4proto { tcp, udp } update @dport4 { ip daddr . meta l4proto . th dport counter }
 		ip daddr @game_ips4 update @src4 { ip saddr counter }
+	}
+
+	# Priority 300 runs after NAT (srcnat = 100), so container replies already
+	# carry the public game IP as their source here.
+	chain post {
+		type filter hook postrouting priority 300; policy accept;
+		ip saddr @game_ips4 update @out4 { ip saddr counter }
+		ip saddr @game_ips4 meta l4proto { tcp, udp } update @sport4 { ip saddr . meta l4proto . th sport counter }
 	}
 }

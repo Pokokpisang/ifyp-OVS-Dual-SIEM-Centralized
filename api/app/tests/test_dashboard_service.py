@@ -435,3 +435,91 @@ def test_network_template_renders_traffic_chart_and_rates():
     assert "Mbps" in html and "(bytes)" not in html  # no more lifetime byte totals
     assert "No attacks or detector events in this range" in html
     s.close()
+
+
+def _samples_io(s, agent, *, minutes_ago, ips, ports=()):
+    """Window with outbound: ips {ip: (in_pps, in_bps, out_pps, out_bps)},
+    ports [(ip, proto, port, in_pps, out_bps)]."""
+    ts = datetime.utcnow() - timedelta(minutes=minutes_ago)
+    for ip, (pps, bps, opps, obps) in ips.items():
+        s.add(models.TrafficSample(timestamp=ts, window_seconds=300, agent_id=agent.agent_id,
+                                   node=agent.agent_name, scope="ip", dest_ip=ip,
+                                   pps_avg=pps, pps_max=pps * 2, bps_avg=bps, bps_max=bps * 2,
+                                   out_pps_avg=opps, out_bps_avg=obps))
+    for ip, proto, port, pps, obps in ports:
+        s.add(models.TrafficSample(timestamp=ts, window_seconds=300, agent_id=agent.agent_id,
+                                   node=agent.agent_name, scope="port", dest_ip=ip, protocol=proto,
+                                   dest_port=port, pps_avg=pps, pps_max=pps * 2, bps_avg=pps * 1000,
+                                   out_bps_avg=obps))
+    s.add(models.TrafficSample(timestamp=ts, window_seconds=300, agent_id=agent.agent_id,
+                               node=agent.agent_name, scope="node", src_active_max=1))
+    s.commit()
+
+
+def test_traffic_in_out_per_ip_and_port():
+    s = _Session()
+    _clear(s)
+    sg4 = _agent(s, "SG4", "srvovssg4")
+    _samples_io(s, sg4, minutes_ago=2,
+                ips={"139.99.71.14": (1643, 1e6, 1457, 11e6), "15.235.204.21": (923, 17e6, 644, 0.5e6)},
+                ports=[("139.99.71.14", "udp", 25565, 1500, 10e6), ("15.235.204.21", "tcp", 22, 20, 1e4)])
+    tr = dashboard_service.build_network_view(s, range_key="1h")["traffic"]
+    n = tr["nodes"]["SG4"]
+    assert n["out_pps"] == 1457 + 644 and abs(n["out_mbps"] - 11.5) < 1e-9
+    assert [d["ip"] for d in n["ips_detail"]] == ["139.99.71.14", "15.235.204.21"]  # busiest first
+    assert n["ips_detail"][0]["out_mbps"] == 11.0
+    assert [(p["port"], p["protocol"]) for p in n["ports"]] == [(25565, "udp"), (22, "tcp")]
+    assert n["ports"][0]["out_mbps"] == 10.0
+    assert tr["has_out"] is True and abs(tr["now_out_mbps"] - 11.5) < 1e-9
+    assert tr["ip_series"] == []                       # only built for one node
+    pt = tr["series"][0]["points"][0]
+    assert pt["out_pps"] == 2101.0 and pt["out_mbps"] == 11.5
+    s.close()
+
+
+def test_traffic_old_sampler_rows_have_no_outbound():
+    s = _Session()
+    _clear(s)
+    sg3 = _agent(s, "SG3", "srvovssg3")
+    _samples(s, sg3, minutes_ago=2, ips={"10.0.0.1": (100, 200, 1e6)})
+    tr = dashboard_service.build_network_view(s, range_key="1h")["traffic"]
+    assert tr["has_out"] is False and tr["now_out_mbps"] is None
+    assert tr["nodes"]["SG3"]["out_mbps"] is None
+    assert tr["series"][0]["points"][0]["out_mbps"] is None
+    s.close()
+
+
+def test_traffic_node_filter_splits_chart_by_ip_and_folds_extra_ips():
+    s = _Session()
+    _clear(s)
+    sg2 = _agent(s, "SG2", "srvovssg2")
+    ips = {f"10.0.0.{i}": (100 * i, 1e6, 10, 1e5) for i in range(1, 7)}   # 6 IPs
+    _samples_io(s, sg2, minutes_ago=2, ips=ips)
+    tr = dashboard_service.build_network_view(s, range_key="1h", node="SG2")["traffic"]
+    names = [sr["node"] for sr in tr["ip_series"]]
+    assert names == ["10.0.0.6", "10.0.0.5", "10.0.0.4", "3 other IPs"]   # 4 lines max
+    other = tr["ip_series"][-1]["points"][0]
+    assert other["pps"] == 100 + 200 + 300 and other["out_pps"] == 30
+    s.close()
+
+
+def test_network_template_renders_ip_and_port_detail():
+    s = _Session()
+    _clear(s)
+    from fastapi.templating import Jinja2Templates
+    sg4 = _agent(s, "SG4", "srvovssg4")
+    _samples_io(s, sg4, minutes_ago=2, ips={"139.99.71.14": (1643, 1e6, 1457, 11e6)},
+                ports=[("139.99.71.14", "udp", 25565, 1500, 10e6)])
+    tpl = Jinja2Templates(directory="templates").get_template("network_investigation.html")
+    request = SimpleNamespace(url=SimpleNamespace(path="/network"), state=SimpleNamespace(
+        user={"username": "a", "role": "admin"}), cookies={}, headers={})
+
+    html = tpl.render(request=request, **dashboard_service.build_network_view(s))
+    assert 'data-measure="out_mbps"' in html                    # outbound measure offered
+    assert "139.99.71.14:25565" in html and "1 IP · 1 port" in html
+    assert 'id="nm-detail-1" class="bg-elev" hidden' in html     # collapsed for all nodes
+
+    html = tpl.render(request=request, **dashboard_service.build_network_view(s, node="SG4"))
+    assert "SG4 by IP" in html
+    assert 'id="nm-detail-1" class="bg-elev" >' in html          # expanded for the picked node
+    s.close()

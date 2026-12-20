@@ -68,6 +68,22 @@ def test_parse_and_store_traffic_sample():
     s.close()
 
 
+def test_traffic_sample_out_fields_stored_and_optional():
+    s = _Session()
+    _clean(s)
+    line = json.loads(json.dumps(_LINE))
+    line["ips"][0].update(out_pps=1457, out_pps_max=2000, out_bps=11e6, out_bps_max=14e6)
+    netsec_service.store(s, netsec_service.parse_line(json.dumps(line)), _META)
+    ip_row = s.query(models.TrafficSample).filter_by(scope="ip").one()
+    assert ip_row.out_pps_avg == 1457 and ip_row.out_bps_avg == 11e6
+    port_row = s.query(models.TrafficSample).filter_by(scope="port").first()
+    assert port_row.out_pps_avg is None          # old-shape port rows still accepted
+    bad = json.loads(json.dumps(_LINE))
+    bad["ips"][0]["out_pps"] = -5
+    assert netsec_service.parse_line(json.dumps(bad)) is None
+    s.close()
+
+
 @pytest.mark.parametrize("mutate", [
     lambda d: d.update(window=0),
     lambda d: d["ports"][0].update(protocol="icmp"),

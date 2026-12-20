@@ -204,6 +204,10 @@ def run_startup_migrations():
         ),
         "CREATE INDEX IF NOT EXISTS ix_traffic_samples_timestamp ON traffic_samples (timestamp)",
         "CREATE INDEX IF NOT EXISTS ix_traffic_samples_scope_ts ON traffic_samples (scope, timestamp)",
+        "ALTER TABLE traffic_samples ADD COLUMN IF NOT EXISTS out_pps_avg DOUBLE PRECISION",
+        "ALTER TABLE traffic_samples ADD COLUMN IF NOT EXISTS out_pps_max DOUBLE PRECISION",
+        "ALTER TABLE traffic_samples ADD COLUMN IF NOT EXISTS out_bps_avg DOUBLE PRECISION",
+        "ALTER TABLE traffic_samples ADD COLUMN IF NOT EXISTS out_bps_max DOUBLE PRECISION",
     ]
     with db.engine.connect() as conn:
         for sql in migrations:
