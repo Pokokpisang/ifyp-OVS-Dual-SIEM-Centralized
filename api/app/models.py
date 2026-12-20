@@ -323,6 +323,37 @@ class ServerSession(Base):
     expires_at = Column(DateTime, nullable=False, index=True)
 
 
+class NetworkEvent(Base):
+    """One network-security event from a node's local detectors
+    (FastNetMon, CrowdSec, nftables), shipped by the agent as log_type=netsec.
+
+    The SIEM is a read-only consumer: detection and blocking happen on the node.
+    `action`/`mode` record what the node did; nothing here triggers a block.
+    """
+    __tablename__ = "network_events"
+
+    id          = Column(Integer, primary_key=True, index=True)
+    timestamp   = Column(DateTime, nullable=False, index=True)   # event time on the node (UTC)
+    received_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    agent_id    = Column(String, index=True, nullable=True)
+    host        = Column(String, index=True, nullable=True)      # agent hostname (server-set)
+    node        = Column(String, index=True, nullable=True)      # agent name (server-set)
+    detector    = Column(String, nullable=False)                 # fastnetmon | crowdsec | nftables
+    event_type  = Column(String, nullable=False)                 # attack_start | attack_end | decision | block_summary
+    source_ip   = Column(String, index=True, nullable=True)
+    dest_ip     = Column(String, nullable=True)
+    dest_port   = Column(Integer, nullable=True)
+    protocol    = Column(String, nullable=True)
+    metric      = Column(String, nullable=True)                  # pps | bps | flows | conns | requests
+    value       = Column(Float, nullable=True)
+    threshold   = Column(Float, nullable=True)
+    action      = Column(String, nullable=False, default="alert")      # alert | ban | unban
+    mode        = Column(String, nullable=False, default="alert_only") # alert_only | enforce
+    ttl_seconds = Column(Integer, nullable=True)
+    scenario    = Column(String, nullable=True)
+    raw         = Column(Text, nullable=True)                     # detector's original payload (JSON, truncated)
+
+
 # Pydantic Models
 
 class LogCreate(BaseModel):

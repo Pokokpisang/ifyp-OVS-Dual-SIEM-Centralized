@@ -38,6 +38,7 @@ func main() {
 		fmt.Printf("  - Auth   : %s\n", cfg.LogPaths.Auth)
 		fmt.Printf("  - Syslog : %s\n", cfg.LogPaths.Syslog)
 		fmt.Printf("  - Auditd : %s\n", cfg.LogPaths.Auditd)
+		fmt.Printf("  - Netsec : %s\n", cfg.LogPaths.Netsec)
 	}
 
 	if cfg.EnableFIM {
@@ -57,7 +58,10 @@ func main() {
 		for range ticker.C {
 			if err := snd.SendHeartbeat(); err != nil {
 				log.Printf("[heartbeat] Error: %v", err)
+				continue
 			}
+			// Server is reachable again: resend anything queued while it was not.
+			snd.DrainQueue()
 		}
 	}()
 
@@ -87,6 +91,7 @@ func main() {
 			{cfg.LogPaths.Auth, "auth"},
 			{cfg.LogPaths.Syslog, "syslog"},
 			{cfg.LogPaths.Auditd, "auditd"},
+			{cfg.LogPaths.Netsec, "netsec"},
 		}
 
 		for _, t := range tails {
@@ -94,8 +99,10 @@ func main() {
 				continue
 			}
 
-			// Check if file exists before starting
-			if _, err := os.Stat(t.path); os.IsNotExist(err) {
+			// Check if file exists before starting. The netsec file is
+			// created by hook scripts only once FastNetMon/CrowdSec fire, so
+			// its tailer waits for it instead of being skipped.
+			if _, err := os.Stat(t.path); os.IsNotExist(err) && t.logType != "netsec" {
 				fmt.Printf("[%s] Warning: Log file not found at %s. Skipping.\n", t.logType, t.path)
 				continue
 			}
@@ -107,7 +114,12 @@ func main() {
 			go func(p string, lt string) {
 				fmt.Printf("[%s] Starting tailer for %s\n", lt, p)
 				
-				t := tailer.New(cfg, p, lt) 
+				var t *tailer.Tailer
+				if lt == "netsec" {
+					t = tailer.NewWaiting(cfg, p, lt)
+				} else {
+					t = tailer.New(cfg, p, lt)
+				}
 				t.Start(func(msg string) {
 					// 1. Filter out circular logging (agent seeing its own logs in syslog)
 					if (lt == "syslog" || lt == "auth") && (
@@ -129,7 +141,13 @@ func main() {
 						event.AgentRuleID = rID
 						event.LocalRuleVersion = rev
 					}
-					if err := snd.Send(event); err != nil {
+					send := snd.Send
+					if lt == "netsec" {
+						// Netsec events must survive a SIEM outage or a
+						// saturated uplink: queue on failure, resend later.
+						send = snd.SendOrQueue
+					}
+					if err := send(event); err != nil {
 						log.Printf("[%s] Error sending: %v", lt, err)
 					}
 				})

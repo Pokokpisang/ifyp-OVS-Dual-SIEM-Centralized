@@ -126,6 +126,7 @@ fi
 AUTH_LOG="/var/log/auth.log"
 SYSLOG_PATH="/var/log/syslog"
 AUDITD_LOG="/var/log/audit/audit.log"
+NETSEC_LOG="/var/log/ovs/netsec.jsonl"
 
 if [[ -f /etc/os-release ]]; then
     . /etc/os-release
@@ -241,6 +242,7 @@ log_paths:
   auth: "$AUTH_LOG"
   syslog: "$SYSLOG_PATH"
   auditd: "$AUDITD_LOG"
+  netsec: "$NETSEC_LOG"
 EOF
 echo "    Config written: $AGENT_CONF"
 

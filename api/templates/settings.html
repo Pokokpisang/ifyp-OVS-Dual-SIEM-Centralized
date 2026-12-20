@@ -151,6 +151,7 @@
         <div class="rounded-xl bg-slate-100 dark:bg-card-dark border border-slate-200 dark:border-primary/5 p-4 text-xs space-y-1">
             <p>Log retention: <span class="font-mono font-bold">{{ retention.log_days if retention.log_days else 'unlimited' }}</span>{% if retention.log_days %} days{% endif %} <span class="text-slate-500">(<code class="font-mono">LOG_RETENTION_DAYS</code>{% if not retention.log_days %} unset{% endif %})</span></p>
             <p>Metrics retention: <span class="font-mono font-bold">{{ retention.metrics_days if retention.metrics_days else 'unlimited' }}</span>{% if retention.metrics_days %} days{% endif %} <span class="text-slate-500">(<code class="font-mono">METRICS_RETENTION_DAYS</code>{% if not retention.metrics_days %} unset{% endif %})</span></p>
+            <p>Network event retention: <span class="font-mono font-bold">{{ retention.network_event_days if retention.network_event_days else 'unlimited' }}</span>{% if retention.network_event_days %} days{% endif %} <span class="text-slate-500">(<code class="font-mono">NETWORK_EVENT_RETENTION_DAYS</code>{% if not retention.network_event_days %} unset{% endif %})</span></p>
             <p class="text-slate-500">Change values in <code class="font-mono">api/.env</code> and restart the API to apply.</p>
         </div>
     </section>

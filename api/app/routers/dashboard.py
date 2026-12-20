@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import desc
 from .. import models, db
 import math
+from typing import Optional
 import os
 from ..auth.csrf import verify_form_csrf
 from ..auth.dependencies import require_admin_auth, require_admin_html, require_analyst_html
@@ -330,9 +331,18 @@ def view_agents_history(
     response_class=HTMLResponse,
     dependencies=[Depends(require_analyst_html)],
 )
-def view_network(request: Request, database: Session = Depends(db.get_db)):
-    """Network Investigation page — agent network status, suspicious activity, SOAR actions."""
-    ctx = dashboard_service.build_network_view(database)
+def view_network(
+    request: Request,
+    database: Session = Depends(db.get_db),
+    range: str = "24h",
+    node: Optional[str] = None,
+    detector: Optional[str] = None,
+):
+    """Network monitoring page — per-node agent status and the netsec event
+    feed (FastNetMon / CrowdSec / nftables). Read-only."""
+    ctx = dashboard_service.build_network_view(
+        database, range_key=range, node=node, detector=detector,
+    )
     return templates.TemplateResponse("network_investigation.html", {"request": request, **ctx})
 
 

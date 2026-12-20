@@ -1,0 +1,6 @@
+[Unit]
+Description=OVS netsec: summarise nftables block set into the netsec feed
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /opt/ovs/netsec/nftables_summary.py

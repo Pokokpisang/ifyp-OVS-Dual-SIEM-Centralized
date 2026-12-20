@@ -7,8 +7,10 @@ import (
 	"agent/internal/queue"
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
+	"sync"
 	"time"
 )
 
@@ -16,6 +18,8 @@ type Sender struct {
 	cfg    *config.Config
 	client *http.Client
 	queue  *queue.LocalQueue
+
+	draining sync.Mutex
 }
 
 func New(cfg *config.Config, q *queue.LocalQueue) *Sender {
@@ -30,6 +34,26 @@ func New(cfg *config.Config, q *queue.LocalQueue) *Sender {
 
 func (s *Sender) Send(event model.LogEvent) error {
 	return s.post("/ingest/log", event)
+}
+
+// SendOrQueue sends event and, if the server is unreachable or returns a
+// 5xx, appends it to the local offline queue so it is resent later by
+// DrainQueue. Used for netsec events, which must survive a SIEM outage or a
+// saturated uplink during an attack. 4xx responses are not queued: retrying
+// a rejected event would never succeed.
+func (s *Sender) SendOrQueue(event model.LogEvent) error {
+	err := s.Send(event)
+	if err == nil {
+		return nil
+	}
+	var se *statusError
+	if errors.As(err, &se) && se.code < 500 {
+		return err
+	}
+	if qerr := s.queue.Enqueue(event); qerr != nil {
+		return fmt.Errorf("send failed (%v) and queue failed: %w", err, qerr)
+	}
+	return err
 }
 
 func (s *Sender) SendMetric(metric collector.Metrics) error {
@@ -71,10 +95,19 @@ func (s *Sender) post(endpoint string, data interface{}) error {
 		// fmt.Printf("[sender] Successfully sent to %s\n", endpoint)
 		return nil
 	}
-	return fmt.Errorf("server returned %d", resp.StatusCode)
+	return &statusError{code: resp.StatusCode}
 }
 
+type statusError struct{ code int }
+
+func (e *statusError) Error() string { return fmt.Sprintf("server returned %d", e.code) }
+
 func (s *Sender) DrainQueue() {
+	// One drain at a time; a concurrent caller simply skips.
+	if !s.draining.TryLock() {
+		return
+	}
+	defer s.draining.Unlock()
 	// Simple drain implementation for Logs only for now to keep it simple
 	// In production, we'd queue metrics too, but logs are more critical.
 	events, err := s.queue.Drain()
@@ -84,8 +117,15 @@ func (s *Sender) DrainQueue() {
 	}
 	if len(events) > 0 {
 		fmt.Printf("Resending %d queued events...\n", len(events))
-		for _, event := range events {
-			s.Send(event)
+		for i, event := range events {
+			if err := s.SendOrQueue(event); err != nil {
+				// Server went away mid-drain: SendOrQueue re-queued this
+				// event; put the rest back too and stop.
+				for _, rest := range events[i+1:] {
+					_ = s.queue.Enqueue(rest)
+				}
+				return
+			}
 		}
 	}
 }

@@ -29,7 +29,8 @@ _Session = sessionmaker(bind=_engine)
 
 
 def _clear(s):
-    for m in (models.SOARActionExecution, models.Alert, models.Metric, models.AgentRecord):
+    for m in (models.SOARActionExecution, models.Alert, models.Metric, models.AgentRecord,
+              models.NetworkEvent):
         s.query(m).delete()
     s.commit()
 
@@ -148,7 +149,7 @@ def test_soar_history_summary_and_filters():
 # build_network_view
 # ---------------------------------------------------------------------------
 
-def test_network_view_rows_and_alert_map():
+def test_network_view_rows_without_netsec_events():
     s = _Session()
     _clear(s)
     from app.services.agent_service import create_agent
@@ -157,18 +158,66 @@ def test_network_view_rows_and_alert_map():
         distribution="Ubuntu", architecture="x86_64",
         enable_logs=True, enable_fim=False, enable_metrics=True, db=s,
     )
-    s.add(models.Alert(timestamp=datetime.utcnow(), host="web-1", severity="HIGH", title="t"))
-    s.commit()
 
     ctx = dashboard_service.build_network_view(s)
     assert ctx["total_agents"] == 1
     assert len(ctx["agent_rows"]) == 1
     row = ctx["agent_rows"][0]
     assert row["name"] == "web-1"
-    assert "net_in" in row and "net_out" in row and row["risk"] == "low"
-    assert len(ctx["alert_map"]) == 1
-    (aid, meta), = ctx["alert_map"].items()
-    assert meta["severity"] == "HIGH" and meta["title"] == "t"
+    assert "net_in" in row and "net_out" in row
+    assert row["risk"] == "low" and row["events_24h"] == 0
+    assert ctx["netsec"]["total"] == 0 and ctx["netsec"]["enforcing"] is False
+    s.close()
+
+
+def test_network_view_risk_and_summary_from_netsec_events():
+    s = _Session()
+    _clear(s)
+    from app.services.agent_service import create_agent
+    hot, _ = create_agent(
+        agent_name="SG3", group="g", tags="", os_type="Linux",
+        distribution="Ubuntu", architecture="x86_64",
+        enable_logs=True, enable_fim=False, enable_metrics=True, db=s,
+    )
+    quiet, _ = create_agent(
+        agent_name="SG2", group="g", tags="", os_type="Linux",
+        distribution="Ubuntu", architecture="x86_64",
+        enable_logs=True, enable_fim=False, enable_metrics=True, db=s,
+    )
+    now = datetime.utcnow()
+    for i in range(3):
+        s.add(models.NetworkEvent(
+            timestamp=now - timedelta(minutes=5 + i), agent_id=hot.agent_id, node="SG3",
+            detector="fastnetmon", event_type="attack_start", source_ip="203.0.113.9",
+            dest_ip="139.99.36.18", dest_port=25565, protocol="udp",
+            metric="pps", value=48000 + i, threshold=20000, action="alert", mode="alert_only",
+        ))
+    # Old event: inside 7d, outside 24h.
+    s.add(models.NetworkEvent(
+        timestamp=now - timedelta(days=3), agent_id=quiet.agent_id, node="SG2",
+        detector="crowdsec", event_type="decision", source_ip="198.51.100.4",
+        action="alert", mode="alert_only",
+    ))
+    s.commit()
+
+    ctx = dashboard_service.build_network_view(s)
+    rows = {r["name"]: r for r in ctx["agent_rows"]}
+    assert rows["SG3"]["risk"] == "critical" and rows["SG3"]["attacks_1h"] == 3
+    assert rows["SG2"]["risk"] == "low"
+    assert ctx["agent_rows"][0]["name"] == "SG3"  # riskiest first
+
+    n = ctx["netsec"]
+    assert n["total"] == 3 and n["attacks"] == 3 and n["unique_sources"] == 1
+    assert n["peak_pps"] == 48002
+    assert n["top_ports"][0] == {"dest_ip": "139.99.36.18", "port": 25565, "protocol": "udp", "count": 3}
+    assert n["reporting_nodes"] == 1
+
+    wide = dashboard_service.build_network_view(s, range_key="7d", detector="crowdsec")
+    assert wide["netsec"]["total"] == 1 and wide["netsec"]["events"][0].node == "SG2"
+
+    # Unknown filter values fall back safely.
+    bad = dashboard_service.build_network_view(s, range_key="99y", detector="evil")
+    assert bad["netsec"]["range_key"] == "24h" and bad["netsec"]["detector"] is None
     s.close()
 
 
@@ -225,7 +274,36 @@ def test_router_handlers_pass_service_context_through():
     assert set(captured["agents_history.html"].keys()) == {
         "request", "agents", "page", "total_count", "total_pages", "q", "lifecycle_filter"}
     assert set(captured["network_investigation.html"].keys()) == {
-        "request", "agent_rows", "alert_map", "total_agents", "online_agents"}
+        "request", "agent_rows", "total_agents", "online_agents", "netsec"}
     assert set(captured["soar_history.html"].keys()) == {
         "request", "records", "filters", "summary", "filter_options"}
+    s.close()
+
+
+def test_network_template_renders_with_events_and_escapes():
+    """Render the real template: catches Jinja errors and checks that
+    node-supplied strings (scenario) are escaped."""
+    s = _Session()
+    _clear(s)
+    from fastapi.templating import Jinja2Templates
+    from app.services.agent_service import create_agent
+    agent, _ = create_agent(
+        agent_name="NODEONE", group="g", tags="", os_type="Linux",
+        distribution="Ubuntu", architecture="x86_64",
+        enable_logs=True, enable_fim=False, enable_metrics=True, db=s,
+    )
+    s.add(models.NetworkEvent(
+        timestamp=datetime.utcnow(), agent_id=agent.agent_id, node="NODEONE",
+        detector="crowdsec", event_type="decision", source_ip="198.51.100.4",
+        scenario="<script>x</script>", action="ban", ttl_seconds=900, mode="enforce",
+    ))
+    s.commit()
+
+    ctx = dashboard_service.build_network_view(s)
+    tpl = Jinja2Templates(directory="templates").get_template("network_investigation.html")
+    request = SimpleNamespace(url=SimpleNamespace(path="/network"), state=SimpleNamespace(
+        user={"username": "a", "role": "admin"}), cookies={}, headers={})
+    html = tpl.render(request=request, **ctx)
+    assert "&lt;script&gt;x&lt;/script&gt;" in html and "<script>x</script>" not in html
+    assert "Enforcing on node" in html and "ban 15m" in html
     s.close()

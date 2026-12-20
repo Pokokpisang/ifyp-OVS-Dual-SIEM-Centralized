@@ -150,19 +150,40 @@ def build_agents_history_view(
     }
 
 
-def build_network_view(db: Session) -> dict:
-    """Network investigation view: agent rows with net stats, recent-alert map,
-    and summary counts. Read-only."""
+NETWORK_RANGES = {"1h": 1, "6h": 6, "24h": 24, "7d": 168}
+NETSEC_DETECTORS = ("fastnetmon", "crowdsec", "nftables")
+
+
+def build_network_view(
+    db: Session,
+    *,
+    range_key: str = "24h",
+    node: Optional[str] = None,
+    detector: Optional[str] = None,
+) -> dict:
+    """Network monitoring view: per-node agent status + netsec activity
+    (FastNetMon / CrowdSec / nftables events shipped by the agents), and the
+    recent event feed. Read-only: nothing here blocks or bans."""
+    from . import netsec_service
+
+    if range_key not in NETWORK_RANGES:
+        range_key = "24h"
+    if detector not in NETSEC_DETECTORS:
+        detector = None
+    node = node or None
+
     registered = list_agents(db, include_deleted=False)
+    activity = netsec_service.per_agent_activity(db)
 
     now = datetime.utcnow()
     agent_rows = []
     for a in registered:
         host = a.get("hostname") or a.get("agent_name", "")
         latest = _latest_metric(db, host)
-        is_offline = (now - latest.timestamp) > timedelta(minutes=get_offline_threshold_minutes()) if latest else True
         net_in = int(float(latest.net_in_bytes)) if latest else 0
         net_out = int(float(latest.net_out_bytes)) if latest else 0
+        act = activity.get(a.get("agent_id"), {})
+        last_event = act.get("last_event")
         agent_rows.append({
             "name": a.get("agent_name", "—"),
             "host": a.get("ip_address", "—"),
@@ -170,25 +191,31 @@ def build_network_view(db: Session) -> dict:
             "last_seen": a.get("last_seen", "—"),
             "net_in": net_in,
             "net_out": net_out,
-            "risk": "low",  # TODO: derive from alert severity when network alert model exists
+            "events_24h": act.get("events_24h", 0),
+            "attacks_1h": act.get("attacks_1h", 0),
+            "last_event": last_event.strftime("%Y-%m-%d %H:%M UTC") if last_event else "—",
+            "risk": act.get("risk", "low"),
         })
-
-    recent_alerts = (
-        db.query(models.Alert)
-        .order_by(desc(models.Alert.timestamp))
-        .limit(20)
-        .all()
-    )
-    alert_map = {a.id: {"id": a.id, "title": a.title, "severity": a.severity} for a in recent_alerts}
+    # Busiest / riskiest nodes first.
+    agent_rows.sort(key=lambda r: (-netsec_service.RISK_ORDER.index(r["risk"]), -r["events_24h"], r["name"]))
 
     total_agents = len(agent_rows)
     online_agents = sum(1 for a in agent_rows if a["status"] in ("active", "HIGH LOAD"))
+    reporting_nodes = sum(1 for a in agent_rows if a["events_24h"])
+
+    netsec = netsec_service.build_summary(
+        db, hours=NETWORK_RANGES[range_key], node=node, detector=detector,
+    )
+    netsec["range_key"] = range_key
+    netsec["ranges"] = list(NETWORK_RANGES)
+    netsec["detectors"] = list(NETSEC_DETECTORS)
+    netsec["reporting_nodes"] = reporting_nodes
 
     return {
         "agent_rows": agent_rows,
-        "alert_map": alert_map,
         "total_agents": total_agents,
         "online_agents": online_agents,
+        "netsec": netsec,
     }
 
 

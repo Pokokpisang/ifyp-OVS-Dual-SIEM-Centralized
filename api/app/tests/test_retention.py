@@ -11,7 +11,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.models import Base, ActivityAudit, Log, Metric
+from app.models import Base, ActivityAudit, Log, Metric, NetworkEvent
 from app.services.retention_service import get_retention_policy, run_retention_sweep
 
 _engine = create_engine(
@@ -25,7 +25,7 @@ _Session = sessionmaker(bind=_engine)
 
 def _db():
     db = _Session()
-    for model in (ActivityAudit, Log, Metric):
+    for model in (ActivityAudit, Log, Metric, NetworkEvent):
         db.query(model).delete()
     db.commit()
     return db
@@ -48,7 +48,7 @@ def test_unset_env_means_unlimited(monkeypatch):
     db = _db()
     _seed(db)
     deleted = run_retention_sweep(db)
-    assert deleted == {"logs": 0, "metrics": 0}
+    assert deleted == {"logs": 0, "metrics": 0, "network_events": 0}
     assert db.query(Log).count() == 2 and db.query(Metric).count() == 2
     assert db.query(ActivityAudit).count() == 0  # no-op sweeps leave no audit noise
     db.close()
@@ -57,7 +57,7 @@ def test_unset_env_means_unlimited(monkeypatch):
 def test_invalid_and_zero_envs_are_unlimited(monkeypatch):
     monkeypatch.setenv("LOG_RETENTION_DAYS", "ninety")
     monkeypatch.setenv("METRICS_RETENTION_DAYS", "0")
-    assert get_retention_policy() == {"log_days": None, "metrics_days": None}
+    assert get_retention_policy() == {"log_days": None, "metrics_days": None, "network_event_days": None}
 
 
 def test_sweep_deletes_only_past_cutoff_and_audits(monkeypatch):
@@ -66,7 +66,7 @@ def test_sweep_deletes_only_past_cutoff_and_audits(monkeypatch):
     db = _db()
     _seed(db)
     deleted = run_retention_sweep(db)
-    assert deleted == {"logs": 1, "metrics": 1}
+    assert deleted == {"logs": 1, "metrics": 1, "network_events": 0}
     assert db.query(Log).one().message == "fresh log"
     assert db.query(Metric).count() == 1
 
@@ -75,7 +75,7 @@ def test_sweep_deletes_only_past_cutoff_and_audits(monkeypatch):
     assert '"logs_deleted": 1' in audit.details and '"metrics_deleted": 1' in audit.details
 
     # Second sweep: nothing left to delete, no extra audit rows
-    assert run_retention_sweep(db) == {"logs": 0, "metrics": 0}
+    assert run_retention_sweep(db) == {"logs": 0, "metrics": 0, "network_events": 0}
     assert db.query(ActivityAudit).filter_by(action="DATA_RETENTION_APPLIED").count() == 1
     db.close()
 
@@ -86,6 +86,25 @@ def test_windows_are_independent(monkeypatch):
     db = _db()
     _seed(db)
     deleted = run_retention_sweep(db)
-    assert deleted == {"logs": 1, "metrics": 0}
+    assert deleted == {"logs": 1, "metrics": 0, "network_events": 0}
     assert db.query(Metric).count() == 2  # metrics untouched without a window
+    db.close()
+
+
+def test_network_events_pruned_by_their_own_window(monkeypatch):
+    monkeypatch.delenv("LOG_RETENTION_DAYS", raising=False)
+    monkeypatch.delenv("METRICS_RETENTION_DAYS", raising=False)
+    monkeypatch.setenv("NETWORK_EVENT_RETENTION_DAYS", "30")
+    db = _db()
+    now = datetime.utcnow()
+    for days in (45, 2):
+        db.add(NetworkEvent(timestamp=now - timedelta(days=days), detector="fastnetmon",
+                            event_type="attack_start", action="alert", mode="alert_only"))
+    db.commit()
+
+    deleted = run_retention_sweep(db)
+    assert deleted == {"logs": 0, "metrics": 0, "network_events": 1}
+    assert db.query(NetworkEvent).count() == 1
+    audit = db.query(ActivityAudit).one()
+    assert '"network_events_deleted": 1' in audit.details
     db.close()

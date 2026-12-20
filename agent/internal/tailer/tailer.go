@@ -14,6 +14,9 @@ type Tailer struct {
 	cfg     *config.Config
 	path    string
 	logType string
+	// waitMissing makes the tailer wait quietly for a missing file instead
+	// of erroring and restarting every 5s.
+	waitMissing bool
 }
 
 func New(cfg *config.Config, path string, logType string) *Tailer {
@@ -22,6 +25,13 @@ func New(cfg *config.Config, path string, logType string) *Tailer {
 		path:    path,
 		logType: logType,
 	}
+}
+
+// NewWaiting returns a tailer that waits for path to appear if it is missing.
+func NewWaiting(cfg *config.Config, path string, logType string) *Tailer {
+	t := New(cfg, path, logType)
+	t.waitMissing = true
+	return t
 }
 
 // Start runs the tailer loop. It is intended to be run in a goroutine.
@@ -36,9 +46,32 @@ func (t *Tailer) Start(handler func(string)) {
 	}
 }
 
+// waitForFile blocks until path exists, logging once. Used for files that
+// appear only after another tool first writes them (e.g. the netsec JSONL).
+// Returns true if the file was missing and had to be waited for.
+func (t *Tailer) waitForFile() bool {
+	if _, err := os.Stat(t.path); err == nil {
+		return false
+	}
+	log.Printf("[%s] Waiting for %s to be created...", t.logType, t.path)
+	for {
+		time.Sleep(fileWaitInterval)
+		if _, err := os.Stat(t.path); err == nil {
+			return true
+		}
+	}
+}
+
+const fileWaitInterval = 2 * time.Second
+
 func (t *Tailer) tailLoop(handler func(string)) error {
-	// 1. Setup SeekInfo - always from end for now to avoid massive backlogs
+	// 1. Setup SeekInfo - from end to avoid massive backlogs. A file that did
+	// not exist when we started is new, so read it from the start instead:
+	// its first lines are written by the same event that created it.
 	seek := &tail.SeekInfo{Offset: 0, Whence: io.SeekEnd}
+	if t.waitMissing && t.waitForFile() {
+		seek = &tail.SeekInfo{Offset: 0, Whence: io.SeekStart}
+	}
 
 	tailConfig := tail.Config{
 		ReOpen:    true,

@@ -4,8 +4,9 @@ configuration-only (LOG_RETENTION_DAYS / METRICS_RETENTION_DAYS documented
 since v2.9 but never enforced; the Settings page said so honestly).
 
 Policy:
-- Logs older than LOG_RETENTION_DAYS and metrics older than
-  METRICS_RETENTION_DAYS are deleted by a periodic background sweep
+- Logs older than LOG_RETENTION_DAYS, metrics older than
+  METRICS_RETENTION_DAYS and network events older than
+  NETWORK_EVENT_RETENTION_DAYS are deleted by a periodic background sweep
   (main.py, RETENTION_SWEEP_SECONDS, default hourly).
 - An unset/blank/invalid/zero value means UNLIMITED retention for that
   data class — the sweep never deletes by surprise.
@@ -44,6 +45,7 @@ def get_retention_policy() -> dict:
     return {
         "log_days": _days_from_env("LOG_RETENTION_DAYS"),
         "metrics_days": _days_from_env("METRICS_RETENTION_DAYS"),
+        "network_event_days": _days_from_env("NETWORK_EVENT_RETENTION_DAYS"),
     }
 
 
@@ -51,7 +53,7 @@ def run_retention_sweep(db: Session) -> dict:
     """Delete rows past their retention windows. Returns deletion counts."""
     policy = get_retention_policy()
     now = datetime.utcnow()
-    deleted = {"logs": 0, "metrics": 0}
+    deleted = {"logs": 0, "metrics": 0, "network_events": 0}
 
     if policy["log_days"] is not None:
         cutoff = now - timedelta(days=policy["log_days"])
@@ -69,7 +71,15 @@ def run_retention_sweep(db: Session) -> dict:
             .delete(synchronize_session=False)
         )
 
-    if deleted["logs"] or deleted["metrics"]:
+    if policy["network_event_days"] is not None:
+        cutoff = now - timedelta(days=policy["network_event_days"])
+        deleted["network_events"] = (
+            db.query(models.NetworkEvent)
+            .filter(models.NetworkEvent.timestamp < cutoff)
+            .delete(synchronize_session=False)
+        )
+
+    if deleted["logs"] or deleted["metrics"] or deleted["network_events"]:
         audit_service.record_audit_event(
             db,
             actor="system:retention",
@@ -80,10 +90,13 @@ def run_retention_sweep(db: Session) -> dict:
             details={
                 "logs_deleted": deleted["logs"],
                 "metrics_deleted": deleted["metrics"],
+                "network_events_deleted": deleted["network_events"],
                 "log_retention_days": policy["log_days"] or "unlimited",
                 "metrics_retention_days": policy["metrics_days"] or "unlimited",
+                "network_event_retention_days": policy["network_event_days"] or "unlimited",
             },
         )
-        logger.info("[RETENTION] Deleted %d logs, %d metrics", deleted["logs"], deleted["metrics"])
+        logger.info("[RETENTION] Deleted %d logs, %d metrics, %d network events",
+                    deleted["logs"], deleted["metrics"], deleted["network_events"])
     db.commit()
     return deleted
