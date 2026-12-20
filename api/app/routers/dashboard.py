@@ -491,7 +491,7 @@ def get_agent_detail(
     raw_server = get_server_address(request)
     port = int(os.getenv("SIEM_API_PORT", "8000"))
     normalized = normalize_server_url(raw_server, port)
-    uninstall_cmd = f"curl -s {normalized}/uninstall.sh | sudo bash"
+    uninstall_cmd = f"curl -fsSL {normalized}/uninstall.sh | sudo bash"
 
     return templates.TemplateResponse("agents_detail.html", {
         "request": request,

@@ -162,3 +162,16 @@ def test_standard_profile_still_configures_auditd(tmp_path):
 def test_unknown_profile_is_rejected(tmp_path):
     with pytest.raises(AssertionError, match="--profile must be"):
         _run_installer(tmp_path, "--profile", "bogus")
+
+
+def test_install_commands_fail_loudly():
+    """`curl -s` hid HTTP/TLS errors, so a wrong URL piped nothing into bash
+    and the install printed nothing at all."""
+    assert get_install_command(**_CMD_KW).startswith("curl -fsSL ")
+    assert get_reinstall_command(**_CMD_KW).startswith("curl -fsSL ")
+
+
+def test_https_on_443_has_no_port_in_command():
+    cmd = get_install_command(**{**_CMD_KW, "port": 443})
+    assert ":443" not in cmd and ":8000" not in cmd
+    assert "--server https://siem.example.com " in cmd
