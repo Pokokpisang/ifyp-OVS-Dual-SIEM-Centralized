@@ -4,15 +4,16 @@
 
 {% block head %}
 <style>
-  .nm-table { width: 100%; border-collapse: collapse; font-size: 12px; }
-  .nm-table th {
-    text-align: left; padding: 8px 12px; font-size: 10px; letter-spacing: 0.12em;
-    text-transform: uppercase; font-weight: 600; white-space: nowrap;
-  }
-  .nm-table td { padding: 8px 12px; white-space: nowrap; vertical-align: middle; }
+  /* Tables use .ovs-tbl (static/css/ovs.css); the expandable detail row is not a hover target. */
+  .ovs-tbl > tbody > tr[id^="nm-detail-"]:hover { background: none; }
+  /* Wide tables (10+ columns): denser cells so every column fits next to the sidebar. */
+  .nm-dense { font-size: .78rem; }
+  .nm-dense th, .nm-dense td { padding: 9px 9px; }
+  .nm-detail-tbl { font-size: .78rem; }
+  .nm-detail-tbl th, .nm-detail-tbl td { padding: 7px 10px; }
   .risk-pill {
-    display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border-radius: 999px;
-    font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase;
+    display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; clip-path: var(--ovs-notch-xs);
+    font-family: var(--ovs-font-head); font-size: .64rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase;
   }
   .risk-pill .dot { width: 6px; height: 6px; border-radius: 999px; background: currentColor; }
   .tr-chart { position: relative; height: 240px; }
@@ -26,18 +27,18 @@
 
 {% block header_actions %}
 <div class="flex items-center gap-2">
-  <a href="/network/baseline" class="inline-flex items-center gap-1 px-3 py-1 rounded-md border border-line text-xs text-text-muted hover:bg-hover-dark">
-    <span class="material-symbols-outlined text-[14px]">tune</span>Baselines
+  <a href="/network/baseline" class="ovs-btn ovs-btn--sm">
+    <span class="material-symbols-outlined">tune</span>Baselines
   </a>
   {% if netsec.enforcing %}
-  <span class="inline-flex items-center gap-2 px-3 py-1 rounded-md border border-severity-critical/40 bg-severity-critical/10 text-xs font-semibold uppercase tracking-wide text-severity-critical"
+  <span class="ovs-tag ovs-tag--caps ovs-tag--danger"
         title="At least one node reported an event in enforce mode in this range.">
-    <span class="material-symbols-outlined text-[14px]">block</span>Enforcing on node
+    <span class="material-symbols-outlined">block</span>Enforcing on node
   </span>
   {% else %}
-  <span class="inline-flex items-center gap-2 px-3 py-1 rounded-md border border-ok/30 bg-ok/10 text-xs font-semibold uppercase tracking-wide text-ok"
+  <span class="ovs-tag ovs-tag--caps ovs-tag--ok"
         title="Nodes are detecting and reporting only. Nothing is being blocked.">
-    <span class="material-symbols-outlined text-[14px]">visibility</span>Alert-only
+    <span class="material-symbols-outlined">visibility</span>Alert-only
   </span>
   {% endif %}
 </div>
@@ -45,36 +46,30 @@
 
 {% block main_content %}
 {% set risk_cls = {
-  "critical": "text-severity-critical bg-severity-critical/10 border border-severity-critical/40",
-  "high": "text-severity-warning bg-severity-warning/10 border border-severity-warning/40",
-  "medium": "text-med bg-med/10 border border-med/30",
-  "low": "text-ok bg-ok/10 border border-ok/30",
+  "critical": "text-severity-critical bg-severity-critical/15",
+  "high": "text-severity-warning bg-severity-warning/15",
+  "medium": "text-med bg-med/15",
+  "low": "text-ok bg-ok/10",
 } %}
 
-<!-- ========== Scope note ========== -->
-<div class="flex items-start gap-3 px-6 py-2.5 border-b border-line bg-elev text-xs text-text-muted">
-  <span class="material-symbols-outlined text-[16px] text-info">info</span>
-  <span>Events come from FastNetMon, CrowdSec and nftables running on each node, shipped by the OVS agent.
-  Detection and blocking happen on the node; this page is read-only and never blocks traffic.</span>
-</div>
 
 <!-- ========== Filters ========== -->
 <form method="get" action="/network" id="nm-filters"
-      class="sticky top-0 z-10 flex flex-wrap items-end gap-3 px-6 py-3 border-b border-line bg-background-dark/90 backdrop-blur-md">
+      class="sticky top-0 z-10 flex flex-wrap items-end gap-3 px-4 lg:px-6 py-3 border-b border-line bg-background-dark/90 backdrop-blur-md">
   <div class="flex flex-col gap-1">
-    <span class="text-[10px] uppercase tracking-widest text-text-dim font-semibold">Range</span>
-    <div class="flex items-center gap-1 p-1 rounded-md border border-line bg-card-dark">
+    <span class="ovs-field-label">Range</span>
+    <div class="ovs-seg" role="radiogroup" aria-label="Range">
       {% for r in netsec.ranges %}
       <label class="cursor-pointer">
         <input type="radio" name="range" value="{{ r }}" class="sr-only nm-auto" {% if r == netsec.range_key %}checked{% endif %}>
-        <span class="block px-2.5 py-1 text-xs font-mono font-semibold rounded {% if r == netsec.range_key %}bg-primary/15 text-primary{% else %}text-text-muted hover:text-text-main{% endif %}">{{ r }}</span>
+        <span class="ovs-seg__item font-mono{% if r == netsec.range_key %} is-active{% endif %}">{{ r }}</span>
       </label>
       {% endfor %}
     </div>
   </div>
   <label class="flex flex-col gap-1">
-    <span class="text-[10px] uppercase tracking-widest text-text-dim font-semibold">Node</span>
-    <select name="node" class="nm-auto bg-card-dark border border-line rounded-md text-xs font-mono text-text-main px-2 py-1.5 min-w-[140px]">
+    <span class="ovs-field-label">Node</span>
+    <select name="node" class="nm-auto ovs-input font-mono min-w-[150px]">
       <option value="">all nodes</option>
       {% for n in netsec.nodes %}
       <option value="{{ n }}" {% if n == netsec.node %}selected{% endif %}>{{ n }}</option>
@@ -82,19 +77,27 @@
     </select>
   </label>
   <label class="flex flex-col gap-1">
-    <span class="text-[10px] uppercase tracking-widest text-text-dim font-semibold">Detector</span>
-    <select name="detector" class="nm-auto bg-card-dark border border-line rounded-md text-xs font-mono text-text-main px-2 py-1.5 min-w-[140px]">
+    <span class="ovs-field-label">Detector</span>
+    <select name="detector" class="nm-auto ovs-input font-mono min-w-[150px]">
       <option value="">all detectors</option>
       {% for d in netsec.detectors %}
       <option value="{{ d }}" {% if d == netsec.detector %}selected{% endif %}>{{ d }}</option>
       {% endfor %}
     </select>
   </label>
-  <noscript><button type="submit" class="px-3 py-1.5 rounded-md border border-line text-xs">Apply</button></noscript>
+  <noscript><button type="submit" class="ovs-btn ovs-btn--sm">Apply</button></noscript>
   {% if netsec.node or netsec.detector or netsec.range_key != "24h" %}
-  <a href="/network" class="px-3 py-1.5 rounded-md border border-line text-xs text-text-muted hover:bg-hover-dark">Reset</a>
+  <a href="/network" class="ovs-btn ovs-btn--sm ovs-btn--ghost">Reset</a>
   {% endif %}
 </form>
+
+<div class="px-4 lg:px-6 py-5 grid gap-4">
+<!-- ========== Scope note ========== -->
+<div class="ovs-card ovs-notice">
+  <span class="material-symbols-outlined text-[18px] text-info">info</span>
+  <span>Events come from FastNetMon, CrowdSec and nftables running on each node, shipped by the OVS agent.
+  Detection and blocking happen on the node; this page is read-only and never blocks traffic.</span>
+</div>
 
 <!-- ========== Metric cards ========== -->
 {% set sample_peak = traffic.peak.pps if traffic.peak else none %}
@@ -105,21 +108,21 @@
 {% else %}
   {% set peak_pps, peak_sub = none, "no samples or events in range" %}
 {% endif %}
-<div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-px bg-line border-b border-line">
+<div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4">
   {% set cards = [
-    ("Nodes reporting", netsec.reporting_nodes, "of " ~ total_agents ~ " agents · events or samples"),
-    ("Inbound now", ("{:,.0f} pps".format(traffic.now_pps) if traffic.now_pps is not none else "—"),
+    ("dns", "Nodes reporting", netsec.reporting_nodes, "", "of " ~ total_agents ~ " agents · events or samples"),
+    ("south_west", "Inbound now", ("{:,.0f}".format(traffic.now_pps) if traffic.now_pps is not none else "—"), ("pps" if traffic.now_pps is not none else ""),
       ("{:,.1f} Mbps{} · 5-min avg · {} node{}".format(traffic.now_mbps, (" in, {:,.1f} out".format(traffic.now_out_mbps) if traffic.now_out_mbps is not none else ""), traffic.fresh_nodes, "" if traffic.fresh_nodes == 1 else "s")) if traffic.now_pps is not none else "no sample in the last 15 min"),
-    ("Peak pps", ("{:,.0f}".format(peak_pps) if peak_pps is not none else "—"), peak_sub),
-    ("Attacks started", netsec.attacks, "attack_start events"),
-    ("Unique sources", netsec.unique_sources, "source IPs in events"),
-    ("Bans", netsec.bans, "0 expected while alert-only" if not netsec.enforcing else "ban actions on node"),
+    ("speed", "Peak pps", ("{:,.0f}".format(peak_pps) if peak_pps is not none else "—"), "", peak_sub),
+    ("crisis_alert", "Attacks started", netsec.attacks, "", "attack_start events"),
+    ("public", "Unique sources", netsec.unique_sources, "", "source IPs in events"),
+    ("block", "Bans", netsec.bans, "", "0 expected while alert-only" if not netsec.enforcing else "ban actions on node"),
   ] %}
-  {% for label, value, sub in cards %}
-  <div class="bg-card-dark px-5 py-4">
-    <div class="text-[10px] uppercase tracking-widest text-text-muted font-semibold">{{ label }}</div>
-    <div class="text-2xl font-semibold text-text-main mt-2 font-mono">{{ value }}</div>
-    <div class="text-[11px] text-text-dim mt-1 font-mono">{{ sub }}</div>
+  {% for icon, label, value, unit, sub in cards %}
+  <div class="ovs-card ovs-stat">
+    <div class="ovs-stat__label"><span class="material-symbols-outlined">{{ icon }}</span>{{ label }}</div>
+    <div class="ovs-stat__value">{{ value }}{% if unit %} <small>{{ unit }}</small>{% endif %}</div>
+    <div class="ovs-stat__note">{{ sub }}</div>
   </div>
   {% endfor %}
 </div>
@@ -128,37 +131,37 @@
 {% set series_cls = ["series-1", "series-2", "series-3", "series-4"] %}{# classes used: bg-series-1 bg-series-2 bg-series-3 bg-series-4 #}
 {% set by_ip = netsec.node and traffic.ip_series %}
 {% set chart_series = traffic.ip_series if by_ip else traffic.series %}
-<section class="bg-card-dark border-b border-line">
-  <div class="flex flex-wrap items-end justify-between gap-3 px-6 pt-4 pb-3 border-b border-line">
+<section class="ovs-card">
+  <div class="ovs-card__head ovs-card__head--line">
     <div>
-      <div class="text-[10px] uppercase tracking-widest text-text-muted font-semibold">Traffic</div>
-      <h3 class="text-sm font-semibold text-text-main">{% if by_ip %}{{ netsec.node }} by IP{% else %}Watched IPs per node{% endif %} · {{ netsec.range_key }}</h3>
-      <p class="text-[11px] text-text-dim mt-1">Measured on {% if by_ip %}the node{% else %}each node{% endif %} by count-only nftables counters{% if not by_ip %}, summed over its public IPs (pick a node to split it by IP){% endif %}.
+      <div class="ovs-kicker">Traffic</div>
+      <h2 class="ovs-card__title mt-1">{% if by_ip %}{{ netsec.node }} by IP{% else %}Watched IPs per node{% endif %} · {{ netsec.range_key }}</h2>
+      <p class="ovs-card__sub">Measured on {% if by_ip %}the node{% else %}each node{% endif %} by count-only nftables counters{% if not by_ip %}, summed over its public IPs (pick a node to split it by IP){% endif %}.
         {% if traffic.bucket_seconds > 300 %}Each point averages {{ traffic.bucket_seconds // 60 }} minutes.{% else %}5-minute averages.{% endif %}</p>
     </div>
     {% if chart_series %}
-    <div class="flex items-center gap-1 p-1 rounded-md border border-line bg-elev" role="group" aria-label="Measure">
-      <button type="button" data-measure="pps" class="tr-measure px-2.5 py-1 text-xs font-mono font-semibold rounded bg-primary/15 text-primary">In pps</button>
-      <button type="button" data-measure="mbps" class="tr-measure px-2.5 py-1 text-xs font-mono font-semibold rounded text-text-muted hover:text-text-main">In Mbps</button>
+    <div class="ovs-seg" role="group" aria-label="Measure">
+      <button type="button" data-measure="pps" class="tr-measure font-mono" aria-pressed="true">In pps</button>
+      <button type="button" data-measure="mbps" class="tr-measure font-mono" aria-pressed="false">In Mbps</button>
       {% if traffic.has_out %}
-      <button type="button" data-measure="out_pps" class="tr-measure px-2.5 py-1 text-xs font-mono font-semibold rounded text-text-muted hover:text-text-main">Out pps</button>
-      <button type="button" data-measure="out_mbps" class="tr-measure px-2.5 py-1 text-xs font-mono font-semibold rounded text-text-muted hover:text-text-main">Out Mbps</button>
+      <button type="button" data-measure="out_pps" class="tr-measure font-mono" aria-pressed="false">Out pps</button>
+      <button type="button" data-measure="out_mbps" class="tr-measure font-mono" aria-pressed="false">Out Mbps</button>
       {% endif %}
     </div>
     {% endif %}
   </div>
   {% if chart_series %}
-  <div class="px-6 pt-3 flex flex-wrap gap-4 text-[11px] font-mono text-text-muted" id="tr-legend">
+  <div class="px-5 pt-4 flex flex-wrap gap-4 text-[11px] font-mono text-text-muted" id="tr-legend">
     {% for sr in chart_series %}
     {% set slot = series_cls[loop.index0 % 4] if by_ip else (series_cls[netsec.nodes.index(sr.node) % 4] if sr.node in netsec.nodes else series_cls[loop.index0 % 4]) %}
     <span class="inline-flex items-center gap-1.5"><span class="inline-block w-3 h-[2px] rounded bg-{{ slot }}"></span>{{ sr.node }}</span>
     {% endfor %}
   </div>
-  <div class="px-6 pb-4 pt-2">
+  <div class="px-5 pb-4 pt-2">
     <div class="tr-chart" id="tr-chart" aria-label="Traffic chart; values are also in the Nodes table below"></div>
   </div>
   {% else %}
-  <div class="px-6 py-8 text-center text-xs text-text-muted">
+  <div class="px-6 py-10 text-center text-sm text-text-muted">
     No traffic samples in this range. Start the traffic sampler on each node
     (<code class="font-mono">scripts/netsec/README.md</code>, step 6); the first sample arrives about 5 minutes later.
   </div>
@@ -167,34 +170,34 @@
 
 {% if netsec.total == 0 %}
 <!-- ========== Empty state (detector events) ========== -->
-<div class="flex items-start gap-3 px-6 py-3 border-b border-line text-xs text-text-muted">
-  <span class="material-symbols-outlined text-[16px] text-ok">check_circle</span>
+<div class="ovs-card ovs-notice">
+  <span class="material-symbols-outlined text-[18px] text-ok">check_circle</span>
   <span>No attacks or detector events in this range. FastNetMon and CrowdSec events appear here and in the feed below
   as soon as a node reports one (setup: <code class="font-mono">scripts/netsec/README.md</code>).</span>
 </div>
 {% endif %}
 
 <!-- ========== Nodes ========== -->
-<section class="bg-card-dark border-b border-line">
-  <div class="flex items-end justify-between px-6 pt-4 pb-3 border-b border-line">
-    <div>
-      <div class="text-[10px] uppercase tracking-widest text-text-muted font-semibold">Fleet</div>
-      <h3 class="text-sm font-semibold text-text-main">Nodes <span class="ml-2 text-xs font-mono text-text-dim">{{ agent_rows|length }}</span></h3>
-      <p class="text-[11px] text-text-dim mt-1">Link = whole network card now, from agent metrics · Game IPs = latest 5-min sample · Risk: critical = 3+ attacks in the last hour, high = any attack or ban in the last hour, medium = any event in 24h</p>
+<section class="ovs-card">
+  <div class="ovs-card__head ovs-card__head--line flex-nowrap">
+    <div class="min-w-0 flex-1">
+      <div class="ovs-kicker">Fleet</div>
+      <h2 class="ovs-card__title mt-1">Nodes <span class="ml-2 text-xs font-mono font-normal text-text-dim">{{ agent_rows|length }}</span></h2>
+      <p class="ovs-card__sub">Link = whole network card now, from agent metrics · Game IPs = latest 5-min sample · Risk: critical = 3+ attacks in the last hour, high = any attack or ban in the last hour, medium = any event in 24h</p>
     </div>
-    <a href="/agents" class="px-3 py-1.5 rounded-md border border-line text-xs text-text-muted hover:bg-hover-dark">All agents</a>
+    <a href="/agents" class="ovs-btn ovs-btn--sm shrink-0">All agents</a>
   </div>
   <div class="overflow-x-auto">
-    <table class="nm-table">
-      <thead class="bg-elev text-text-dim border-b border-line">
+    <table class="ovs-tbl nm-dense">
+      <thead>
         <tr>
           <th>Node</th><th>Agent</th><th>Watched IPs</th><th>Link in / out</th><th>Game IPs in / out</th>
           <th title="Highest 5-minute total in the selected range">Peak 5-min</th><th>Busiest source</th><th>Attacks 1h</th><th>Events 24h</th><th>Risk</th>
         </tr>
       </thead>
-      <tbody class="divide-y divide-line">
+      <tbody>
         {% for a in agent_rows %}
-        <tr class="hover:bg-hover-dark">
+        <tr>
           {% set slot = series_cls[netsec.nodes.index(a.name) % 4] if a.name in netsec.nodes else none %}
           <td>
             <a class="inline-flex items-center gap-2 font-mono text-text-main hover:text-primary" title="Agent IP {{ a.host or '—' }}"
@@ -224,7 +227,7 @@
           <td class="font-mono text-text-main" {% if a.traffic %}title="Highest 10 s rate on a single IP: {{ '{:,.0f}'.format(a.traffic.peak_pps) }} pps"{% endif %}>
             {% if a.traffic %}{{ "{:,.0f}".format(a.traffic.peak_total_pps) }} <span class="text-text-dim">pps</span>{% else %}—{% endif %}</td>
           <td class="font-mono text-text-muted" title="Busiest single source IP in the latest window. Spoofed floods forge sources; treat as a lead.">
-            {% if a.traffic and a.traffic.src_top_ip %}{{ a.traffic.src_top_ip }} <span class="text-text-dim">{{ "{:,.0f}".format(a.traffic.src_top_pps or 0) }} pps</span>{% else %}—{% endif %}
+            {% if a.traffic and a.traffic.src_top_ip %}{{ a.traffic.src_top_ip }}<span class="block text-text-dim">{{ "{:,.0f}".format(a.traffic.src_top_pps or 0) }} pps</span>{% else %}—{% endif %}
           </td>
           <td class="font-mono {% if a.attacks_1h %}text-severity-critical{% else %}text-text-muted{% endif %}">{{ a.attacks_1h }}</td>
           <td class="font-mono text-text-main" title="Last event {{ a.last_event }}">{{ "{:,}".format(a.events_24h) }}</td>
@@ -236,11 +239,11 @@
           <td colspan="10" class="!p-0">
             <div class="grid grid-cols-1 xl:grid-cols-2 gap-px bg-line">
               <div class="bg-elev">
-                <div class="px-4 pt-3 pb-1 text-[10px] uppercase tracking-widest text-text-muted font-semibold">
-                  Per IP · latest 5-min sample{% if not a.traffic.fresh %} <span class="normal-case tracking-normal text-text-dim">(stale: {{ a.traffic.last_sample.strftime('%H:%M UTC') }})</span>{% endif %}</div>
-                <table class="nm-table">
-                  <thead class="text-text-dim"><tr><th>IP</th><th>In pps</th><th>In Mbps</th><th>Out pps</th><th>Out Mbps</th><th title="Highest 10 s rate in the selected range">Peak 10 s</th></tr></thead>
-                  <tbody class="divide-y divide-line">
+                <div class="px-5 pt-3 pb-1 text-xs font-medium text-text-muted">
+                  Per IP · latest 5-min sample{% if not a.traffic.fresh %} <span class="text-text-dim">(stale: {{ a.traffic.last_sample.strftime('%H:%M UTC') }})</span>{% endif %}</div>
+                <table class="ovs-tbl nm-dense nm-detail-tbl">
+                  <thead><tr><th>IP</th><th>In pps</th><th>In Mbps</th><th>Out pps</th><th>Out Mbps</th><th title="Highest 10 s rate in the selected range">Peak 10 s</th></tr></thead>
+                  <tbody>
                     {% for ipd in a.traffic.ips_detail %}
                     <tr>
                       <td class="font-mono text-text-main">{{ ipd.ip }}</td>
@@ -255,10 +258,10 @@
                 </table>
               </div>
               <div class="bg-elev">
-                <div class="px-4 pt-3 pb-1 text-[10px] uppercase tracking-widest text-text-muted font-semibold">Busiest ports · latest 5-min sample</div>
-                <table class="nm-table">
-                  <thead class="text-text-dim"><tr><th>IP : port</th><th>Proto</th><th>In pps</th><th>In Mbps</th><th>Out Mbps</th><th title="Highest 10 s rate in that window">Peak 10 s</th></tr></thead>
-                  <tbody class="divide-y divide-line">
+                <div class="px-5 pt-3 pb-1 text-xs font-medium text-text-muted">Busiest ports · latest 5-min sample</div>
+                <table class="ovs-tbl nm-dense nm-detail-tbl">
+                  <thead><tr><th>IP : port</th><th>Proto</th><th>In pps</th><th>In Mbps</th><th>Out Mbps</th><th title="Highest 10 s rate in that window">Peak 10 s</th></tr></thead>
+                  <tbody>
                     {% for pt in a.traffic.ports %}
                     <tr>
                       <td class="font-mono text-text-main">{{ pt.ip }}:{{ pt.port }}</td>
@@ -287,18 +290,18 @@
 </section>
 
 <!-- ========== Top sources / targets ========== -->
-<div class="grid grid-cols-1 lg:grid-cols-2 gap-px bg-line border-b border-line">
-  <section class="bg-card-dark">
-    <div class="px-6 pt-4 pb-3 border-b border-line">
-      <div class="text-[10px] uppercase tracking-widest text-text-muted font-semibold">Sources</div>
-      <h3 class="text-sm font-semibold text-text-main">Top source IPs</h3>
-      <p class="text-[11px] text-text-dim mt-1">Spoofed UDP floods forge source IPs; treat these as leads, not attribution.</p>
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+  <section class="ovs-card">
+    <div class="ovs-card__head ovs-card__head--line block">
+      <div class="ovs-kicker">Sources</div>
+      <h2 class="ovs-card__title mt-1">Top source IPs</h2>
+      <p class="ovs-card__sub">Spoofed UDP floods forge source IPs; treat these as leads, not attribution.</p>
     </div>
-    <table class="nm-table">
-      <thead class="bg-elev text-text-dim border-b border-line"><tr><th>Source IP</th><th>Events</th><th>Last seen</th></tr></thead>
-      <tbody class="divide-y divide-line">
+    <table class="ovs-tbl">
+      <thead><tr><th>Source IP</th><th>Events</th><th>Last seen</th></tr></thead>
+      <tbody>
         {% for s in netsec.top_sources %}
-        <tr class="hover:bg-hover-dark">
+        <tr>
           <td class="font-mono text-text-main">{{ s.ip }}</td>
           <td class="font-mono text-text-main">{{ s.count }}</td>
           <td class="font-mono text-text-muted">{{ s.last.strftime("%Y-%m-%d %H:%M") if s.last else "—" }}</td>
@@ -309,17 +312,17 @@
       </tbody>
     </table>
   </section>
-  <section class="bg-card-dark">
-    <div class="px-6 pt-4 pb-3 border-b border-line">
-      <div class="text-[10px] uppercase tracking-widest text-text-muted font-semibold">Targets</div>
-      <h3 class="text-sm font-semibold text-text-main">Top targeted IP and port</h3>
-      <p class="text-[11px] text-text-dim mt-1">Game IP and port that received the most events.</p>
+  <section class="ovs-card">
+    <div class="ovs-card__head ovs-card__head--line block">
+      <div class="ovs-kicker">Targets</div>
+      <h2 class="ovs-card__title mt-1">Top targeted IP and port</h2>
+      <p class="ovs-card__sub">Game IP and port that received the most events.</p>
     </div>
-    <table class="nm-table">
-      <thead class="bg-elev text-text-dim border-b border-line"><tr><th>Destination</th><th>Proto</th><th>Events</th></tr></thead>
-      <tbody class="divide-y divide-line">
+    <table class="ovs-tbl">
+      <thead><tr><th>Destination</th><th>Proto</th><th>Events</th></tr></thead>
+      <tbody>
         {% for p in netsec.top_ports %}
-        <tr class="hover:bg-hover-dark">
+        <tr>
           <td class="font-mono text-text-main">{{ p.dest_ip or "—" }}:{{ p.port }}</td>
           <td class="font-mono text-text-muted">{{ p.protocol or "—" }}</td>
           <td class="font-mono text-text-main">{{ p.count }}</td>
@@ -333,23 +336,23 @@
 </div>
 
 <!-- ========== Event feed ========== -->
-<section class="bg-card-dark">
-  <div class="px-6 pt-4 pb-3 border-b border-line">
-    <div class="text-[10px] uppercase tracking-widest text-text-muted font-semibold">Feed</div>
-    <h3 class="text-sm font-semibold text-text-main">Recent network events
-      <span class="ml-2 text-xs font-mono text-text-dim">{{ netsec.events|length }} of {{ "{:,}".format(netsec.total) }}</span></h3>
+<section class="ovs-card">
+  <div class="ovs-card__head ovs-card__head--line block">
+    <div class="ovs-kicker">Feed</div>
+    <h2 class="ovs-card__title mt-1">Recent network events
+      <span class="ml-2 text-xs font-mono font-normal text-text-dim">{{ netsec.events|length }} of {{ "{:,}".format(netsec.total) }}</span></h2>
   </div>
   <div class="overflow-x-auto">
-    <table class="nm-table">
-      <thead class="bg-elev text-text-dim border-b border-line">
+    <table class="ovs-tbl nm-dense">
+      <thead>
         <tr>
           <th>Time (UTC)</th><th>Node</th><th>Detector</th><th>Event</th><th>Source</th><th>Destination</th>
           <th>Proto</th><th>Metric</th><th>Value / threshold</th><th>Action</th><th>Scenario</th>
         </tr>
       </thead>
-      <tbody class="divide-y divide-line">
+      <tbody>
         {% for e in netsec.events %}
-        <tr class="hover:bg-hover-dark">
+        <tr>
           <td class="font-mono text-text-muted">{{ e.timestamp.strftime("%m-%d %H:%M:%S") }}</td>
           <td class="font-mono text-text-main">{{ e.node or "—" }}</td>
           <td class="font-mono text-text-muted">{{ e.detector }}</td>
@@ -377,6 +380,7 @@
     </table>
   </div>
 </section>
+</div>
 {% endblock %}
 
 {% block scripts %}
@@ -541,9 +545,7 @@
       b.addEventListener("click", function () {
         measure = b.dataset.measure;
         document.querySelectorAll(".tr-measure").forEach(function (o) {
-          var on = o === b;
-          o.classList.toggle("bg-primary/15", on); o.classList.toggle("text-primary", on);
-          o.classList.toggle("text-text-muted", !on);
+          o.setAttribute("aria-pressed", o === b ? "true" : "false");
         });
         render();
       });
