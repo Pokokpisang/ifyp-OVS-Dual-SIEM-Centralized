@@ -46,9 +46,11 @@ In `api/.env` set:
 - `DASHBOARD_USERNAME` and `DASHBOARD_PASSWORD_HASH`, generated without
   installing Python on the host:
   ```bash
-  docker run --rm python:3.11-slim sh -c "pip -q install bcrypt && \
+  docker run --rm -it python:3.11-slim sh -c "pip install -q --root-user-action=ignore --disable-pip-version-check bcrypt && \
     python -c \"import bcrypt,base64,getpass; print(base64.b64encode(bcrypt.hashpw(getpass.getpass().encode(), bcrypt.gensalt())).decode())\""
   ```
+  `-it` is required: the password prompt needs a terminal. Paste the printed
+  value as `DASHBOARD_PASSWORD_HASH=...`.
 - Retention, so a 20 GB disk cannot fill:
   `LOG_RETENTION_DAYS=14`, `METRICS_RETENTION_DAYS=7`,
   `NETWORK_EVENT_RETENTION_DAYS=90`, `TRAFFIC_SAMPLE_RETENTION_DAYS=45`
