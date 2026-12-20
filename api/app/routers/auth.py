@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from .. import db as _db
 from ..auth.csrf import verify_form_csrf
 from ..auth.custom_rate_limit import client_host_key
+from ..auth.roles import landing_page
 from ..auth.session_store import create_session, delete_session
 from ..auth.user_registry import authenticate
 from ..services.audit_service import (
@@ -61,7 +62,7 @@ async def login(
             details={"role": role},
             commit=True,
         )
-        return RedirectResponse(url="/dashboard", status_code=303)
+        return RedirectResponse(url=landing_page(role), status_code=303)
 
     logger.warning("AUTH_FAILURE username=%s ip=%s", username, get_remote_address(request))
     record_audit_event(

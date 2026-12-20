@@ -19,6 +19,9 @@ Roles:
   "admin"   — full access including destructive/settings/SOAR operations
   "analyst" — SOC operations (SOAR run, investigation); no settings/user admin
   "client"  — read-only: can view dashboard, alerts, logs
+  "network" — network monitoring only: the /network pages, read-only.
+              Everything else is refused in ServerSessionMiddleware
+              (auth/dependencies.py: network_role_allows).
 """
 import base64
 import logging
@@ -33,7 +36,7 @@ from .. import models
 
 logger = logging.getLogger("ovs.auth")
 
-ROLES = ("admin", "analyst", "client")
+ROLES = ("admin", "analyst", "client", "network")
 
 _DUMMY_HASH: bytes = _bcrypt.hashpw(b"__dummy__", _bcrypt.gensalt())
 

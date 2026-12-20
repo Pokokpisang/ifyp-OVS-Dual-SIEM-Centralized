@@ -10,12 +10,16 @@ On each request:
   3. Validate against server_sessions table (sha256 hash lookup)
   4. Set request.state.user = {"username": ..., "role": ...} on valid session
   5. Set request.state.user = None if invalid/missing/expired
+  6. Network-only role: refuse any path outside the network pages
+     (page GETs redirect to /network, everything else gets 403)
 
 Auth dependencies check request.state.user — their signatures are unchanged.
 """
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
+from starlette.responses import JSONResponse, RedirectResponse
 
+from .roles import NETWORK_ROLE, network_role_allows
 from .session_store import validate_session
 from ..db import SessionLocal
 
@@ -49,4 +53,11 @@ class ServerSessionMiddleware(BaseHTTPMiddleware):
                     request.state.user = validate_session(raw_token, db)
                 finally:
                     db.close()
+        user = request.state.user
+        if user and user.get("role") == NETWORK_ROLE and not network_role_allows(path):
+            # Network-only role: every other page and API is refused here,
+            # before any route runs (deny by default).
+            if request.method == "GET" and not path.startswith("/api/"):
+                return RedirectResponse(url="/network", status_code=302)
+            return JSONResponse({"detail": "This account can only use network monitoring."}, status_code=403)
         return await call_next(request)

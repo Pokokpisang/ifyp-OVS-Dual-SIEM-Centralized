@@ -243,7 +243,7 @@
       <h2 class="ovs-card__title mt-1">Nodes <span class="ml-2 text-xs font-mono font-normal text-text-dim">{{ agent_rows|length }}</span></h2>
       <p class="ovs-card__sub">Link = whole network card now, from agent metrics · Game IPs = latest 5-min sample · Risk: critical = 3+ attacks in the last hour, high = any attack or ban in the last hour, medium = any event in 24h</p>
     </div>
-    <a href="/agents" class="ovs-btn ovs-btn--sm shrink-0">All agents</a>
+    {% if request.state.user and request.state.user.role != 'network' %}<a href="/agents" class="ovs-btn ovs-btn--sm shrink-0">All agents</a>{% endif %}
   </div>
   <div class="overflow-x-auto">
     <table class="ovs-tbl nm-dense">
@@ -340,7 +340,7 @@
         </tr>
         {% endif %}
         {% else %}
-        <tr><td colspan="10" class="text-center py-8 text-text-dim">No agents registered. <a href="/agents/deploy" class="text-primary">Register an agent →</a></td></tr>
+        <tr><td colspan="10" class="text-center py-8 text-text-dim">No agents registered.{% if request.state.user and request.state.user.role == 'admin' %} <a href="/agents/deploy" class="text-primary">Register an agent →</a>{% endif %}</td></tr>
         {% endfor %}
       </tbody>
     </table>

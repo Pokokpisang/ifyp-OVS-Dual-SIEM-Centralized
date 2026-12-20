@@ -100,14 +100,23 @@
 
       // Attack windows: shaded band + label above the plot (a link to the details).
       var visibleAttacks = attacks.filter(function (a) { return a.until >= view.s && a.start <= view.e; });
+      var taken = [];  // [x0, x1] of labels already placed, so labels never overlap
+      function free(a0, a1) { return taken.every(function (r) { return a1 < r[0] - 6 || a0 > r[1] + 6; }); }
       visibleAttacks.forEach(function (a) {
         var x0 = Math.max(x(a.start), m.l), x1 = Math.min(x(a.until), m.l + iw);
         el("rect", { x: x0, y: m.t, width: Math.max(x1 - x0, 2), height: ih, fill: attackColor, "fill-opacity": 0.1 }, svg);
         el("line", { x1: x0, x2: x0, y1: m.t, y2: m.t + ih, stroke: attackColor, "stroke-opacity": 0.6, "stroke-width": 1, "stroke-dasharray": "3 3" }, svg);
+        // Full name where it fits, else just the marker (the tooltip and the
+        // attacks table still name it). Near the right edge it ends at the edge.
+        var text = "▲ " + (a.label || "attack"), w = text.length * 6.1, lx = x0 + 3;
+        if (lx + w > m.l + iw) lx = m.l + iw - w;
+        if (!free(lx, lx + w)) { text = "▲"; w = 8; lx = x0 - 4; if (!free(lx, lx + w)) return; }
+        taken.push([lx, lx + w]);
         var link = a.href ? el("a", { href: a.href }, svg) : svg;
-        var lab = el("text", { x: x0 + 3, y: m.t - 8, "font-size": 10, "font-family": MONO, fill: attackColor }, link);
-        lab.textContent = "▲ " + (a.label || "attack");
-        if (a.href) { var t = el("title", {}, lab); t.textContent = "Open attack details"; }
+        var lab = el("text", { x: lx, y: m.t - 8, "font-size": 10, "font-family": MONO, fill: attackColor }, link);
+        lab.textContent = text;
+        var tt = el("title", {}, lab);
+        tt.textContent = (a.label || "Attack") + " on " + (a.target || a.node) + (a.href ? " · open details" : "");
       });
 
       for (var i = 0; i <= 4; i++) {

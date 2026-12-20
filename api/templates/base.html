@@ -137,6 +137,14 @@
             </button>
         </div>
         <nav class="flex-1 px-3 pt-1 pb-3 overflow-y-auto overflow-x-hidden no-scrollbar">
+            {% if role == 'network' %}
+            <!-- Network-only role: the server refuses every other page. -->
+            <p class="ovs-nav__group">Network monitoring</p>
+            <div class="grid gap-0.5">
+                {{ nav_item('/network', 'lan', 'Network', request.url.path == '/network' or request.url.path.startswith('/network/attacks')) }}
+                {{ nav_item('/network/baseline', 'tune', 'Baselines', request.url.path == '/network/baseline') }}
+            </div>
+            {% else %}
             <!-- Command -->
             <div class="grid gap-0.5">
                 {{ nav_item('/dashboard', 'dashboard', 'Overview', request.url.path == '/dashboard') }}
@@ -186,6 +194,7 @@
                 {{ nav_item('/audit', 'receipt_long', 'Audit Trail', request.url.path == '/audit') }}
             </div>
             {% endif %}
+            {% endif %}
         </nav>
         <div class="border-t border-line px-3 pt-2.5 pb-3.5 grid gap-1">
             <div class="flex items-center gap-3 px-3 py-1.5">
@@ -222,7 +231,7 @@
                 {% block header_actions %}
                 {% endblock %}
                 <span class="hidden sm:inline-flex ovs-tag ovs-tag--caps {% if role == 'client' %}text-sky-400{% else %}ovs-tag--brand{% endif %}">
-                    {% if role == 'client' %}Client view{% else %}Admin / SOC{% endif %}
+                    {% if role == 'client' %}Client view{% elif role == 'network' %}Network view{% else %}Admin / SOC{% endif %}
                 </span>
             </div>
         </header>
@@ -242,8 +251,8 @@
             backdrop.classList.toggle('hidden');
         }
 
-        // Unread-alert count badge in the sidebar.
-        fetch('/api/alerts/stats')
+        // Unread-alert count badge in the sidebar (absent for the network-only role).
+        if (document.getElementById('nav-alerts-badge')) fetch('/api/alerts/stats')
             .then(r => r.ok ? r.json() : null)
             .then(stats => {
                 if (!stats || !stats.unread) return;
