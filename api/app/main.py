@@ -210,10 +210,12 @@ def run_startup_migrations():
         conn.commit()
 
 
-run_startup_migrations()
-
-# Create tables (handles new models added after initial deployment)
+# Create missing tables first, so the ALTER/UPDATE migrations below also work
+# on a brand-new database (they used to fail there on agent_records).
+# create_all never alters existing tables; the migrations add new columns.
 models.Base.metadata.create_all(bind=db.engine)
+
+run_startup_migrations()
 
 import asyncio
 
