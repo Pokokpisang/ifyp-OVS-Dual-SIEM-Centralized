@@ -1,0 +1,14 @@
+{#- Time helpers. Times are stored as naive UTC. `ts` writes them in UTC (so
+    they read correctly without JavaScript) and static/js/ovs-time.js rewrites
+    them in the chosen zone: UTC or Kuala Lumpur (UTC+8). -#}
+{% macro ts(d, fmt="md-hms", show_zone=false) -%}
+{%- set pats = {"hm": "%H:%M", "hms": "%H:%M:%S", "md": "%m/%d", "md-hm": "%m-%d %H:%M", "md-hms": "%m-%d %H:%M:%S", "ymd-hm": "%Y-%m-%d %H:%M", "ymd-hms": "%Y-%m-%d %H:%M:%S"} -%}
+<time class="ovs-ts" datetime="{{ d.strftime('%Y-%m-%dT%H:%M:%SZ') }}" data-fmt="{{ fmt }}"{% if show_zone %} data-zone="show"{% endif %}>{{ d.strftime(pats.get(fmt, "%m-%d %H:%M:%S")) }}{% if show_zone %} UTC{% endif %}</time>
+{%- endmacro %}
+
+{% macro tz_toggle() -%}
+<div class="ovs-seg ovs-tz-toggle" role="group" aria-label="Time zone">
+  <button type="button" data-tz="kl" aria-pressed="false" class="font-mono" title="Kuala Lumpur time (UTC+8)">KL UTC+8</button>
+  <button type="button" data-tz="utc" aria-pressed="false" class="font-mono" title="Coordinated Universal Time">UTC</button>
+</div>
+{%- endmacro %}

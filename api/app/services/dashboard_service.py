@@ -199,7 +199,7 @@ def build_network_view(
     """Network monitoring view: per-node agent status + netsec activity
     (FastNetMon / CrowdSec / nftables events shipped by the agents), and the
     recent event feed. Read-only: nothing here blocks or bans."""
-    from . import netsec_service
+    from . import attack_service, netsec_service
 
     if range_key not in NETWORK_RANGES:
         range_key = "24h"
@@ -207,6 +207,7 @@ def build_network_view(
         detector = None
     node = node or None
 
+    now = datetime.utcnow()
     registered = list_agents(db, include_deleted=False)
     activity = netsec_service.per_agent_activity(db)
     hours = NETWORK_RANGES[range_key]
@@ -241,6 +242,7 @@ def build_network_view(
     reporting_nodes = sum(1 for a in agent_rows if a["events_24h"] or a["traffic"])
 
     netsec = netsec_service.build_summary(db, hours=hours, node=node, detector=detector)
+    attacks = attack_service.list_attacks(db, hours=hours, node=node, detector=detector)
     netsec["range_key"] = range_key
     netsec["ranges"] = list(NETWORK_RANGES)
     netsec["detectors"] = list(NETSEC_DETECTORS)
@@ -254,7 +256,43 @@ def build_network_view(
         "online_agents": online_agents,
         "netsec": netsec,
         "traffic": traffic,
+        "attacks": attacks,
+        "chart_attacks": chart_attacks(attacks),
+        "chart_start": (now - timedelta(hours=hours)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "chart_end": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
     }
+
+
+def chart_attacks(incidents: list) -> list:
+    """Attack windows for the traffic chart (JSON-safe, UTC ISO strings)."""
+    iso = "%Y-%m-%dT%H:%M:%SZ"
+    return [
+        {"id": i["id"], "start": i["start"].strftime(iso),
+         "until": i["until"].strftime(iso) if i["until"] else None,
+         "ongoing": i["ongoing"], "target": i["target"], "node": i["node"],
+         "label": i["label"], "href": f"/network/attacks/{i['id']}"}
+        for i in incidents
+    ]
+
+
+def build_attack_view(db: Session, event_id: int) -> Optional[dict]:
+    """One attack (by its attack_start event id): the detector's report,
+    the node's own traffic around it, and the raw payload. Read-only."""
+    from . import attack_service
+
+    incident = attack_service.get_attack(db, event_id)
+    if incident is None:
+        return None
+    window = attack_service.window_traffic(db, incident)
+    iso = "%Y-%m-%dT%H:%M:%SZ"
+    chart = {
+        "start": window["start"].strftime(iso),
+        "end": window["end"].strftime(iso),
+        "bucket": window["bucket_seconds"],
+        "series": window["series"],
+        "attacks": chart_attacks([incident]),
+    }
+    return {"attack": incident, "label": incident["label"], "window": window, "chart": chart}
 
 
 def build_soar_history_view(
