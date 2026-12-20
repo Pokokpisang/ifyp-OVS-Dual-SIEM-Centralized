@@ -77,6 +77,56 @@ sudo docker compose logs -f api     # wait for "Application startup complete"
 Open `https://SIEM_DOMAIN/login`. Only ports 80 and 443 need to be open; do
 not open 8000 or 5432.
 
+### If ports 80/443 are already taken (mail server, webmail, panel)
+
+`failed to bind host port 0.0.0.0:80/tcp: address already in use` means
+another web server owns 80/443. Leave it running and skip Caddy instead.
+
+1. See who holds the ports:
+
+   ```bash
+   sudo ss -ltnp '( sport = :80 or sport = :443 )'
+   sudo docker ps --format 'table {{.Names}}\t{{.Ports}}'
+   ```
+
+2. Start only Postgres and the API (the API listens on `127.0.0.1:8000`):
+
+   ```bash
+   sudo docker compose rm -f caddy
+   sudo docker compose up -d --build db api
+   curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8000/login   # expect 200
+   ```
+
+   Always name `db api` on later `up` commands, or Caddy will try to start
+   again.
+
+3. Add a site for `SIEM_DOMAIN` to the existing web server. For a host
+   nginx (`/etc/nginx/sites-available/ovs-siem`, then link it into
+   `sites-enabled`):
+
+   ```nginx
+   server {
+       listen 80;
+       server_name siem.example.com;   # your SIEM_DOMAIN
+       client_max_body_size 10m;
+       location / {
+           proxy_pass http://127.0.0.1:8000;
+           proxy_set_header Host $host;
+           proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+           proxy_set_header X-Forwarded-Proto $scheme;
+       }
+   }
+   ```
+
+   ```bash
+   sudo nginx -t && sudo systemctl reload nginx
+   sudo certbot --nginx -d siem.example.com   # adds HTTPS + redirect
+   ```
+
+   Mail stacks that manage their own web server (mailcow, Mail-in-a-Box,
+   Poste.io) overwrite hand edits; use their documented "custom site" or
+   reverse-proxy hook instead.
+
 ## 6. Enroll the game nodes
 
 Agents → Deploy in the dashboard, then run the shown `curl ... | sudo bash`
