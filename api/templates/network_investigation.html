@@ -15,6 +15,12 @@
     font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase;
   }
   .risk-pill .dot { width: 6px; height: 6px; border-radius: 999px; background: currentColor; }
+  .tr-chart { position: relative; height: 240px; }
+  .tr-chart svg { width: 100%; height: 100%; display: block; overflow: visible; }
+  .tr-tip {
+    position: absolute; pointer-events: none; min-width: 160px; padding: 8px 10px; border-radius: 6px;
+    font-size: 11px; line-height: 1.5; white-space: nowrap; transform: translate(12px, -50%);
+  }
 </style>
 {% endblock %}
 
@@ -91,13 +97,22 @@
 </form>
 
 <!-- ========== Metric cards ========== -->
+{% set sample_peak = traffic.peak.pps if traffic.peak else none %}
+{% if netsec.peak_pps is not none and (sample_peak is none or netsec.peak_pps > sample_peak) %}
+  {% set peak_pps, peak_sub = netsec.peak_pps, "reported by a detector · " ~ netsec.range_key %}
+{% elif sample_peak is not none %}
+  {% set peak_pps, peak_sub = sample_peak, "10 s peak on one IP (" ~ traffic.peak.node ~ ") · " ~ netsec.range_key %}
+{% else %}
+  {% set peak_pps, peak_sub = none, "no samples or events in range" %}
+{% endif %}
 <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-px bg-line border-b border-line">
   {% set cards = [
-    ("Nodes reporting", netsec.reporting_nodes, "of " ~ total_agents ~ " agents · 24h"),
-    ("Events", netsec.total, "last " ~ netsec.range_key),
+    ("Nodes reporting", netsec.reporting_nodes, "of " ~ total_agents ~ " agents · events or samples"),
+    ("Inbound now", ("{:,.0f} pps".format(traffic.now_pps) if traffic.now_pps is not none else "—"),
+      ("{:,.1f} Mbps · 5-min avg · {} node{}".format(traffic.now_mbps, traffic.fresh_nodes, "" if traffic.fresh_nodes == 1 else "s")) if traffic.now_pps is not none else "no sample in the last 15 min"),
+    ("Peak pps", ("{:,.0f}".format(peak_pps) if peak_pps is not none else "—"), peak_sub),
     ("Attacks started", netsec.attacks, "attack_start events"),
-    ("Unique sources", netsec.unique_sources, "distinct source IPs"),
-    ("Peak pps", ("{:,.0f}".format(netsec.peak_pps) if netsec.peak_pps is not none else "—"), "highest reported"),
+    ("Unique sources", netsec.unique_sources, "source IPs in events"),
     ("Bans", netsec.bans, "0 expected while alert-only" if not netsec.enforcing else "ban actions on node"),
   ] %}
   {% for label, value, sub in cards %}
@@ -109,16 +124,47 @@
   {% endfor %}
 </div>
 
+<!-- ========== Traffic chart ========== -->
+{% set series_cls = ["series-1", "series-2", "series-3", "series-4"] %}{# classes used: bg-series-1 bg-series-2 bg-series-3 bg-series-4 #}
+<section class="bg-card-dark border-b border-line">
+  <div class="flex flex-wrap items-end justify-between gap-3 px-6 pt-4 pb-3 border-b border-line">
+    <div>
+      <div class="text-[10px] uppercase tracking-widest text-text-muted font-semibold">Traffic</div>
+      <h3 class="text-sm font-semibold text-text-main">Inbound to watched IPs · {{ netsec.range_key }}</h3>
+      <p class="text-[11px] text-text-dim mt-1">Measured on each node by count-only nftables counters, summed over its public IPs.
+        {% if traffic.bucket_seconds > 300 %}Each point averages {{ traffic.bucket_seconds // 60 }} minutes.{% else %}5-minute averages.{% endif %}</p>
+    </div>
+    {% if traffic.series %}
+    <div class="flex items-center gap-1 p-1 rounded-md border border-line bg-elev" role="group" aria-label="Measure">
+      <button type="button" data-measure="pps" class="tr-measure px-2.5 py-1 text-xs font-mono font-semibold rounded bg-primary/15 text-primary">pps</button>
+      <button type="button" data-measure="mbps" class="tr-measure px-2.5 py-1 text-xs font-mono font-semibold rounded text-text-muted hover:text-text-main">Mbps</button>
+    </div>
+    {% endif %}
+  </div>
+  {% if traffic.series %}
+  <div class="px-6 pt-3 flex flex-wrap gap-4 text-[11px] font-mono text-text-muted" id="tr-legend">
+    {% for sr in traffic.series %}
+    {% set slot = series_cls[netsec.nodes.index(sr.node) % 4] if sr.node in netsec.nodes else series_cls[loop.index0 % 4] %}
+    <span class="inline-flex items-center gap-1.5"><span class="inline-block w-3 h-[2px] rounded bg-{{ slot }}"></span>{{ sr.node }}</span>
+    {% endfor %}
+  </div>
+  <div class="px-6 pb-4 pt-2">
+    <div class="tr-chart" id="tr-chart" aria-label="Inbound traffic chart; values are also in the Nodes table below"></div>
+  </div>
+  {% else %}
+  <div class="px-6 py-8 text-center text-xs text-text-muted">
+    No traffic samples in this range. Start the traffic sampler on each node
+    (<code class="font-mono">scripts/netsec/README.md</code>, step 6); the first sample arrives about 5 minutes later.
+  </div>
+  {% endif %}
+</section>
+
 {% if netsec.total == 0 %}
-<!-- ========== Empty state ========== -->
-<div class="px-6 py-10 border-b border-line text-center">
-  <span class="material-symbols-outlined text-[32px] text-text-dim">lan</span>
-  <p class="mt-2 text-sm text-text-main font-semibold">No network events in this range</p>
-  <p class="mt-1 text-xs text-text-muted max-w-xl mx-auto">
-    Nodes report here once their hook scripts append events to
-    <code class="font-mono">/var/log/ovs/netsec.jsonl</code>. Setup steps for FastNetMon, CrowdSec and
-    nftables are in <code class="font-mono">scripts/netsec/README.md</code>.
-  </p>
+<!-- ========== Empty state (detector events) ========== -->
+<div class="flex items-start gap-3 px-6 py-3 border-b border-line text-xs text-text-muted">
+  <span class="material-symbols-outlined text-[16px] text-ok">check_circle</span>
+  <span>No attacks or detector events in this range. FastNetMon and CrowdSec events appear here and in the feed below
+  as soon as a node reports one (setup: <code class="font-mono">scripts/netsec/README.md</code>).</span>
 </div>
 {% endif %}
 
@@ -128,7 +174,7 @@
     <div>
       <div class="text-[10px] uppercase tracking-widest text-text-muted font-semibold">Fleet</div>
       <h3 class="text-sm font-semibold text-text-main">Nodes <span class="ml-2 text-xs font-mono text-text-dim">{{ agent_rows|length }}</span></h3>
-      <p class="text-[11px] text-text-dim mt-1">Risk: critical = 3+ attacks in the last hour · high = any attack or ban in the last hour · medium = any event in 24h</p>
+      <p class="text-[11px] text-text-dim mt-1">Link = whole network card now, from agent metrics · Game IPs = latest 5-min sample · Risk: critical = 3+ attacks in the last hour, high = any attack or ban in the last hour, medium = any event in 24h</p>
     </div>
     <a href="/agents" class="px-3 py-1.5 rounded-md border border-line text-xs text-text-muted hover:bg-hover-dark">All agents</a>
   </div>
@@ -136,27 +182,44 @@
     <table class="nm-table">
       <thead class="bg-elev text-text-dim border-b border-line">
         <tr>
-          <th>Node</th><th>Host IP</th><th>Agent</th><th>Events 24h</th><th>Attacks 1h</th>
-          <th>Last event</th><th>Net in (bytes)</th><th>Net out (bytes)</th><th>Risk</th>
+          <th>Node</th><th>Agent</th><th>Watched IPs</th><th>Link in / out</th><th>Game IPs in</th>
+          <th title="Highest 5-minute total in the selected range">Peak 5-min</th><th>Busiest source</th><th>Attacks 1h</th><th>Events 24h</th><th>Risk</th>
         </tr>
       </thead>
       <tbody class="divide-y divide-line">
         {% for a in agent_rows %}
         <tr class="hover:bg-hover-dark">
-          <td><a class="font-mono text-text-main hover:text-primary" href="/network?node={{ a.name|urlencode }}&range={{ netsec.range_key }}">{{ a.name }}</a></td>
-          <td class="font-mono text-text-muted">{{ a.host or "—" }}</td>
+          {% set slot = series_cls[netsec.nodes.index(a.name) % 4] if a.name in netsec.nodes else none %}
+          <td>
+            <a class="inline-flex items-center gap-2 font-mono text-text-main hover:text-primary" title="Agent IP {{ a.host or '—' }}"
+               href="/network?node={{ a.name|urlencode }}&range={{ netsec.range_key }}">
+              {% if a.traffic and slot %}<span class="inline-block w-3 h-[2px] rounded bg-{{ slot }}"></span>{% endif %}{{ a.name }}</a>
+          </td>
           <td class="text-text-muted">
             {% if a.status in ('active','HIGH LOAD') %}<span class="text-ok">online</span>{% elif a.status == 'offline' %}<span class="text-text-dim">offline</span>{% else %}{{ a.status }}{% endif %}
           </td>
-          <td class="font-mono text-text-main">{{ "{:,}".format(a.events_24h) }}</td>
+          <td class="font-mono text-text-muted" title="{{ a.traffic.ips|join(', ') if a.traffic else 'No traffic sample yet' }}">
+            {% if a.traffic %}{{ a.traffic.ips|length }}{% else %}—{% endif %}
+          </td>
+          <td class="font-mono text-text-main">
+            {% if a.link %}{{ "{:,.1f}".format(a.link.in_mbps) }} <span class="text-text-dim">/</span> {{ "{:,.1f}".format(a.link.out_mbps) }} <span class="text-text-dim">Mbps</span>{% else %}<span class="text-text-dim">—</span>{% endif %}
+          </td>
+          <td class="font-mono text-text-main">
+            {% if a.traffic and a.traffic.fresh %}{{ "{:,.0f}".format(a.traffic.pps) }} <span class="text-text-dim">pps ·</span> {{ "{:,.1f}".format(a.traffic.mbps) }} <span class="text-text-dim">Mbps</span>
+            {% elif a.traffic %}<span class="text-text-dim" title="Last sample {{ a.traffic.last_sample.strftime('%Y-%m-%d %H:%M UTC') }}">stale</span>
+            {% else %}<span class="text-text-dim">no sampler</span>{% endif %}
+          </td>
+          <td class="font-mono text-text-main" {% if a.traffic %}title="Highest 10 s rate on a single IP: {{ '{:,.0f}'.format(a.traffic.peak_pps) }} pps"{% endif %}>
+            {% if a.traffic %}{{ "{:,.0f}".format(a.traffic.peak_total_pps) }} <span class="text-text-dim">pps</span>{% else %}—{% endif %}</td>
+          <td class="font-mono text-text-muted" title="Busiest single source IP in the latest window. Spoofed floods forge sources; treat as a lead.">
+            {% if a.traffic and a.traffic.src_top_ip %}{{ a.traffic.src_top_ip }} <span class="text-text-dim">{{ "{:,.0f}".format(a.traffic.src_top_pps or 0) }} pps</span>{% else %}—{% endif %}
+          </td>
           <td class="font-mono {% if a.attacks_1h %}text-severity-critical{% else %}text-text-muted{% endif %}">{{ a.attacks_1h }}</td>
-          <td class="font-mono text-text-muted">{{ a.last_event }}</td>
-          <td class="font-mono text-info">{{ "{:,}".format(a.net_in) }}</td>
-          <td class="font-mono text-accent">{{ "{:,}".format(a.net_out) }}</td>
+          <td class="font-mono text-text-main" title="Last event {{ a.last_event }}">{{ "{:,}".format(a.events_24h) }}</td>
           <td><span class="risk-pill {{ risk_cls[a.risk] }}"><span class="dot"></span>{{ a.risk }}</span></td>
         </tr>
         {% else %}
-        <tr><td colspan="9" class="text-center py-8 text-text-dim">No agents registered. <a href="/agents/deploy" class="text-primary">Register an agent →</a></td></tr>
+        <tr><td colspan="10" class="text-center py-8 text-text-dim">No agents registered. <a href="/agents/deploy" class="text-primary">Register an agent →</a></td></tr>
         {% endfor %}
       </tbody>
     </table>
@@ -257,6 +320,168 @@
 {% endblock %}
 
 {% block scripts %}
+{% if traffic.series %}
+<script type="application/json" id="tr-data">{{ {"hours": netsec.hours, "bucket": traffic.bucket_seconds, "series": traffic.series}|tojson }}</script>
+<script>
+  // Inbound traffic chart: one line per node, one measure at a time (pps or
+  // Mbps, never two y-axes). Colours come from the legend swatches, which use
+  // the series-N design tokens, so no colour values live in this script.
+  (function () {
+    var root = document.getElementById("tr-chart");
+    var data = JSON.parse(document.getElementById("tr-data").textContent);
+    var measure = "pps";
+    var NS = "http://www.w3.org/2000/svg";
+    var swatches = document.querySelectorAll("#tr-legend > span > span");
+    var series = data.series.map(function (s, i) {
+      return {
+        node: s.node,
+        swatch: swatches[i],
+        points: s.points.map(function (p) { return { t: Date.parse(p.t), pps: p.pps, mbps: p.mbps }; }),
+      };
+    });
+    // Tailwind's CDN builds the token classes after this script runs, so read
+    // the swatch colours at each render, not once.
+    function colorOf(s) { return s.swatch ? getComputedStyle(s.swatch).backgroundColor : "currentColor"; }
+    var end = Date.now(), start = end - data.hours * 3600e3;
+    var gap = Math.max(data.bucket * 2.5, 900) * 1000;  // don't draw across missing samples
+
+    function el(tag, attrs, parent) {
+      var n = document.createElementNS(NS, tag);
+      for (var k in attrs) n.setAttribute(k, attrs[k]);
+      if (parent) parent.appendChild(n);
+      return n;
+    }
+    function niceStep(v) {  // 1, 2, 2.5 or 5 x 10^n, so the 4 gridlines get round labels
+      if (!(v > 0)) return 1;
+      var p = Math.pow(10, Math.floor(Math.log10(v))), f = v / p;
+      return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p;
+    }
+    function trim(v) { return String(parseFloat(v.toFixed(2))); }  // 1.25, 2.5, 5 - no trailing zeros
+    function fmt(v) {
+      if (measure === "mbps") return trim(v);
+      return v >= 1e6 ? trim(v / 1e6) + "M" : v >= 1e3 ? trim(v / 1e3) + "k" : trim(v);
+    }
+    function fmtTime(t, withDate) {
+      var d = new Date(t), hh = ("0" + d.getHours()).slice(-2), mm = ("0" + d.getMinutes()).slice(-2);
+      return withDate ? (d.getMonth() + 1) + "/" + d.getDate() + " " + hh + ":" + mm : hh + ":" + mm;
+    }
+
+    function render() {
+      series.forEach(function (s) { s.color = colorOf(s); });
+      root.innerHTML = "";
+      var W = root.clientWidth, H = root.clientHeight, m = { l: 48, r: 8, t: 22, b: 22 };
+      var iw = W - m.l - m.r, ih = H - m.t - m.b;
+      var svg = el("svg", { viewBox: "0 0 " + W + " " + H, role: "img" }, root);
+      var maxV = 0;
+      series.forEach(function (s) { s.points.forEach(function (p) { maxV = Math.max(maxV, p[measure]); }); });
+      var yMax = 4 * niceStep(maxV * 1.05 / 4);
+      var x = function (t) { return m.l + (t - start) / (end - start) * iw; };
+      var y = function (v) { return m.t + ih - v / yMax * ih; };
+
+      for (var i = 0; i <= 4; i++) {
+        var v = yMax * i / 4, yy = y(v);
+        el("line", { x1: m.l, x2: m.l + iw, y1: yy, y2: yy, class: "stroke-line", "stroke-width": 1 }, svg);
+        var lab = el("text", { x: m.l - 8, y: yy + 3, "text-anchor": "end", class: "fill-text-dim", "font-size": 10, "font-family": "IBM Plex Mono, monospace" }, svg);
+        lab.textContent = fmt(v);
+      }
+      var unit = el("text", { x: 0, y: 10, "text-anchor": "start", class: "fill-text-dim", "font-size": 10, "font-family": "IBM Plex Mono, monospace" }, svg);
+      unit.textContent = measure === "mbps" ? "Mbps" : "pps";
+      var withDate = data.hours > 24;
+      for (var j = 0; j <= 5; j++) {
+        var t = start + (end - start) * j / 5;
+        var tl = el("text", { x: x(t), y: H - 6, "text-anchor": j === 0 ? "start" : j === 5 ? "end" : "middle", class: "fill-text-dim", "font-size": 10, "font-family": "IBM Plex Mono, monospace" }, svg);
+        tl.textContent = fmtTime(t, withDate);
+      }
+
+      series.forEach(function (s) {
+        var d = "", prev = null;
+        s.points.forEach(function (p) {
+          if (p.t < start) return;
+          d += (prev === null || p.t - prev > gap ? "M" : "L") + x(p.t).toFixed(1) + "," + y(p[measure]).toFixed(1);
+          prev = p.t;
+        });
+        el("path", { d: d, fill: "none", stroke: s.color, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }, svg);
+        if (s.points.length === 1) {
+          var p0 = s.points[0];
+          el("circle", { cx: x(p0.t), cy: y(p0[measure]), r: 4, fill: s.color }, svg);
+        }
+      });
+
+      // Hover: crosshair + tooltip with every node's value at that time.
+      var cross = el("line", { y1: m.t, y2: m.t + ih, class: "stroke-line-strong", "stroke-width": 1, visibility: "hidden" }, svg);
+      var dots = series.map(function (s) { return el("circle", { r: 4, fill: s.color, class: "stroke-card-dark", "stroke-width": 2, visibility: "hidden" }, svg); });
+      var tip = document.createElement("div");
+      tip.className = "tr-tip bg-elev border border-line-strong text-text-main font-mono";
+      tip.style.display = "none";
+      root.appendChild(tip);
+      var hit = el("rect", { x: m.l, y: m.t, width: iw, height: ih, fill: "transparent" }, svg);
+
+      function nearest(s, t) {
+        var best = null;
+        s.points.forEach(function (p) { if (!best || Math.abs(p.t - t) < Math.abs(best.t - t)) best = p; });
+        return best && Math.abs(best.t - t) <= gap / 2 ? best : null;
+      }
+      hit.addEventListener("mousemove", function (ev) {
+        var r = svg.getBoundingClientRect(), px = (ev.clientX - r.left) * (W / r.width);
+        var t = start + (px - m.l) / iw * (end - start);
+        var rows = [], anchor = null;
+        series.forEach(function (s, i) {
+          var p = nearest(s, t);
+          if (!p) { dots[i].setAttribute("visibility", "hidden"); return; }
+          anchor = anchor || p.t;
+          dots[i].setAttribute("cx", x(p.t)); dots[i].setAttribute("cy", y(p[measure]));
+          dots[i].setAttribute("visibility", "visible");
+          rows.push({ s: s, p: p });
+        });
+        if (!rows.length) { cross.setAttribute("visibility", "hidden"); tip.style.display = "none"; return; }
+        cross.setAttribute("x1", x(anchor)); cross.setAttribute("x2", x(anchor));
+        cross.setAttribute("visibility", "visible");
+        tip.textContent = "";
+        var head = document.createElement("div");
+        head.className = "text-text-dim";
+        head.textContent = fmtTime(anchor, true);
+        tip.appendChild(head);
+        rows.sort(function (a, b) { return b.p[measure] - a.p[measure]; }).forEach(function (row) {
+          var line = document.createElement("div");
+          line.style.display = "flex"; line.style.gap = "8px"; line.style.alignItems = "center";
+          var sw = document.createElement("span");
+          sw.style.cssText = "display:inline-block;width:10px;height:2px;border-radius:2px;background:" + row.s.color;
+          var name = document.createElement("span"); name.textContent = row.s.node; name.style.flex = "1";
+          var val = document.createElement("span");
+          val.textContent = row.p.pps.toLocaleString(undefined, { maximumFractionDigits: 0 }) + " pps · " +
+                            row.p.mbps.toFixed(row.p.mbps >= 10 ? 1 : 2) + " Mbps";
+          line.appendChild(sw); line.appendChild(name); line.appendChild(val);
+          tip.appendChild(line);
+        });
+        var left = x(anchor) / W * root.clientWidth;
+        tip.style.display = "block";
+        tip.style.top = (m.t + ih / 2) + "px";
+        if (left > root.clientWidth - 220) { tip.style.left = ""; tip.style.right = (root.clientWidth - left + 12) + "px"; tip.style.transform = "translate(0,-50%)"; }
+        else { tip.style.right = ""; tip.style.left = left + "px"; tip.style.transform = ""; }
+      });
+      hit.addEventListener("mouseleave", function () {
+        cross.setAttribute("visibility", "hidden"); tip.style.display = "none";
+        dots.forEach(function (d) { d.setAttribute("visibility", "hidden"); });
+      });
+    }
+
+    document.querySelectorAll(".tr-measure").forEach(function (b) {
+      b.addEventListener("click", function () {
+        measure = b.dataset.measure;
+        document.querySelectorAll(".tr-measure").forEach(function (o) {
+          var on = o === b;
+          o.classList.toggle("bg-primary/15", on); o.classList.toggle("text-primary", on);
+          o.classList.toggle("text-text-muted", !on);
+        });
+        render();
+      });
+    });
+    window.addEventListener("resize", render);
+    window.addEventListener("load", render);
+    render();
+  })();
+</script>
+{% endif %}
 <script>
   // Apply filters as soon as one changes.
   document.querySelectorAll("#nm-filters .nm-auto").forEach(function (el) {

@@ -30,7 +30,7 @@ _Session = sessionmaker(bind=_engine)
 
 def _clear(s):
     for m in (models.SOARActionExecution, models.Alert, models.Metric, models.AgentRecord,
-              models.NetworkEvent):
+              models.NetworkEvent, models.TrafficSample):
         s.query(m).delete()
     s.commit()
 
@@ -164,7 +164,8 @@ def test_network_view_rows_without_netsec_events():
     assert len(ctx["agent_rows"]) == 1
     row = ctx["agent_rows"][0]
     assert row["name"] == "web-1"
-    assert "net_in" in row and "net_out" in row
+    assert row["link"] is None and row["traffic"] is None   # no metrics, no sampler
+    assert ctx["netsec"]["nodes"] == ["web-1"]   # selectable before any event
     assert row["risk"] == "low" and row["events_24h"] == 0
     assert ctx["netsec"]["total"] == 0 and ctx["netsec"]["enforcing"] is False
     s.close()
@@ -274,7 +275,7 @@ def test_router_handlers_pass_service_context_through():
     assert set(captured["agents_history.html"].keys()) == {
         "request", "agents", "page", "total_count", "total_pages", "q", "lifecycle_filter"}
     assert set(captured["network_investigation.html"].keys()) == {
-        "request", "agent_rows", "total_agents", "online_agents", "netsec"}
+        "request", "agent_rows", "total_agents", "online_agents", "netsec", "traffic"}
     assert set(captured["soar_history.html"].keys()) == {
         "request", "records", "filters", "summary", "filter_options"}
     s.close()
@@ -306,4 +307,131 @@ def test_network_template_renders_with_events_and_escapes():
     html = tpl.render(request=request, **ctx)
     assert "&lt;script&gt;x&lt;/script&gt;" in html and "<script>x</script>" not in html
     assert "Enforcing on node" in html and "ban 15m" in html
+    s.close()
+
+
+# ---------------------------------------------------------------------------
+# Network page: live link rate + traffic samples
+# ---------------------------------------------------------------------------
+
+def _agent(s, name, hostname):
+    from app.services.agent_service import create_agent
+    agent, _ = create_agent(
+        agent_name=name, group="g", tags="", os_type="Linux",
+        distribution="Ubuntu", architecture="x86_64",
+        enable_logs=True, enable_fim=False, enable_metrics=True, db=s,
+        install_profile="netsec",
+    )
+    agent.hostname = hostname
+    agent.status = "active"
+    s.commit()
+    return agent
+
+
+def _samples(s, agent, *, minutes_ago, ips):
+    """One sampler window: {ip: (pps, pps_max, bps)} plus the node-scope row."""
+    ts = datetime.utcnow() - timedelta(minutes=minutes_ago)
+    for ip, (pps, pps_max, bps) in ips.items():
+        s.add(models.TrafficSample(timestamp=ts, window_seconds=300, agent_id=agent.agent_id,
+                                   node=agent.agent_name, scope="ip", dest_ip=ip,
+                                   pps_avg=pps, pps_max=pps_max, bps_avg=bps, bps_max=bps * 2))
+    s.add(models.TrafficSample(timestamp=ts, window_seconds=300, agent_id=agent.agent_id,
+                               node=agent.agent_name, scope="node", src_active_max=40,
+                               src_top_ip="203.0.113.9", src_top_pps=120.0))
+    s.commit()
+
+
+def test_link_rate_uses_counter_delta_not_totals():
+    s = _Session()
+    _clear(s)
+    # Totals since boot are huge; 10 s apart, 12.5 MB in / 2.5 MB out => 10 / 2 Mbps.
+    now = datetime.utcnow()
+    s.add(models.Metric(timestamp=now - timedelta(seconds=15), host="sg4",
+                        cpu_percent="1", ram_percent="1",
+                        net_in_bytes="85932138067057", net_out_bytes="76410279629558"))
+    s.add(models.Metric(timestamp=now - timedelta(seconds=5), host="sg4",
+                        cpu_percent="1", ram_percent="1",
+                        net_in_bytes=str(85932138067057 + 12_500_000),
+                        net_out_bytes=str(76410279629558 + 2_500_000)))
+    s.commit()
+    rate = dashboard_service._link_rate(s, "sg4")
+    assert abs(rate["in_mbps"] - 10.0) < 1e-6 and abs(rate["out_mbps"] - 2.0) < 1e-6
+    s.close()
+
+
+def test_link_rate_none_when_stale_or_counter_reset():
+    s = _Session()
+    _clear(s)
+    _metric(s, "old", 1, minutes_ago=10, net_in="100")
+    _metric(s, "old", 1, minutes_ago=9, net_in="200")
+    assert dashboard_service._link_rate(s, "old") is None          # stale
+    _metric(s, "boot", 1, minutes_ago=0.5, net_in="900", net_out="900")
+    _metric(s, "boot", 1, minutes_ago=0.2, net_in="10", net_out="10")
+    assert dashboard_service._link_rate(s, "boot") is None         # reboot reset
+    assert dashboard_service._link_rate(s, "nobody") is None
+    s.close()
+
+
+def test_network_view_traffic_sums_ips_and_counts_sampling_nodes():
+    s = _Session()
+    _clear(s)
+    sg4 = _agent(s, "SG4", "srvovssg4")
+    _agent(s, "SG2", "srvovssg2")                      # enrolled, no sampler yet
+    _samples(s, sg4, minutes_ago=12, ips={"139.99.4.216": (300, 900, 1e6), "15.235.204.21": (900, 4000, 17e6)})
+    _samples(s, sg4, minutes_ago=2, ips={"139.99.4.216": (342, 1000, 2e6), "15.235.204.21": (923, 5000, 17e6)})
+
+    ctx = dashboard_service.build_network_view(s, range_key="1h")
+    tr = ctx["traffic"]
+    node = tr["nodes"]["SG4"]
+    assert node["pps"] == 342 + 923 and abs(node["mbps"] - 19.0) < 1e-9   # latest window, summed
+    assert node["peak_pps"] == 5000 and node["fresh"] is True
+    assert node["ips"] == ["139.99.4.216", "15.235.204.21"]
+    assert node["src_top_ip"] == "203.0.113.9"
+    assert tr["now_pps"] == 342 + 923 and tr["fresh_nodes"] == 1
+    assert tr["peak"] == {"pps": 5000, "node": "SG4"}
+    assert [len(sr["points"]) for sr in tr["series"]] == [2]
+
+    rows = {r["name"]: r for r in ctx["agent_rows"]}
+    assert rows["SG4"]["traffic"]["pps"] == 1265 and rows["SG2"]["traffic"] is None
+    # No detector events at all, yet SG4 reports (traffic samples count).
+    assert ctx["netsec"]["total"] == 0 and ctx["netsec"]["reporting_nodes"] == 1
+    assert ctx["netsec"]["nodes"] == ["SG2", "SG4"]
+
+    # Node filter narrows the chart but keeps every node's row data.
+    ctx2 = dashboard_service.build_network_view(s, range_key="1h", node="SG2")
+    assert ctx2["traffic"]["series"] == []
+    assert {r["name"]: r["traffic"] is not None for r in ctx2["agent_rows"]} == {"SG2": False, "SG4": True}
+    s.close()
+
+
+def test_network_traffic_stale_sample_not_counted_as_now():
+    s = _Session()
+    _clear(s)
+    sg3 = _agent(s, "SG3", "srvovssg3")
+    _samples(s, sg3, minutes_ago=40, ips={"10.0.0.1": (100, 200, 1e6)})
+    tr = dashboard_service.build_network_view(s, range_key="6h")["traffic"]
+    assert tr["nodes"]["SG3"]["fresh"] is False
+    assert tr["now_pps"] is None and tr["fresh_nodes"] == 0
+    s.close()
+
+
+def test_network_template_renders_traffic_chart_and_rates():
+    s = _Session()
+    _clear(s)
+    from fastapi.templating import Jinja2Templates
+    sg4 = _agent(s, "SG4", "srvovssg4")
+    _samples(s, sg4, minutes_ago=3, ips={"139.99.4.216": (342, 1000, 2e6)})
+    _metric(s, "srvovssg4", 1, minutes_ago=0.3, net_in="1000", net_out="1000")
+    _metric(s, "srvovssg4", 1, minutes_ago=0.2, net_in="1250001000", net_out="1000")
+
+    ctx = dashboard_service.build_network_view(s)
+    tpl = Jinja2Templates(directory="templates").get_template("network_investigation.html")
+    request = SimpleNamespace(url=SimpleNamespace(path="/network"), state=SimpleNamespace(
+        user={"username": "a", "role": "admin"}), cookies={}, headers={})
+    html = tpl.render(request=request, **ctx)
+    assert 'id="tr-chart"' in html and 'id="tr-data"' in html
+    assert "342 pps" in html                       # inbound now card
+    assert "bg-series-1" in html                   # node colour from design tokens
+    assert "Mbps" in html and "(bytes)" not in html  # no more lifetime byte totals
+    assert "No attacks or detector events in this range" in html
     s.close()

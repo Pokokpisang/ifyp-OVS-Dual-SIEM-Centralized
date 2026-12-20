@@ -30,6 +30,41 @@ def _paginate_list(items: list, page: int, size: int) -> Tuple[list, int, int]:
     return items[offset:offset + size], total_count, total_pages
 
 
+# Interface counters from the agent are totals since boot; only the change
+# between the two newest samples says anything about traffic right now.
+LINK_RATE_MAX_AGE_SECONDS = 120
+
+
+def _link_rate(db: Session, host: str) -> Optional[dict]:
+    """Current NIC throughput (Mbps in/out) from the two newest metric rows.
+
+    None when the agent sends no metrics, the newest row is stale, or the
+    counters went backwards (reboot / counter reset)."""
+    if not host or host == "—":
+        return None
+    rows = (
+        db.query(models.Metric)
+        .filter(models.Metric.host == host)
+        .order_by(desc(models.Metric.timestamp))
+        .limit(2)
+        .all()
+    )
+    if len(rows) < 2 or not rows[0].timestamp or not rows[1].timestamp:
+        return None
+    newer, older = rows
+    if (datetime.utcnow() - newer.timestamp).total_seconds() > LINK_RATE_MAX_AGE_SECONDS:
+        return None
+    dt = (newer.timestamp - older.timestamp).total_seconds()
+    try:
+        d_in = float(newer.net_in_bytes) - float(older.net_in_bytes)
+        d_out = float(newer.net_out_bytes) - float(older.net_out_bytes)
+    except (TypeError, ValueError):
+        return None
+    if dt <= 0 or d_in < 0 or d_out < 0:
+        return None
+    return {"in_mbps": d_in * 8 / dt / 1e6, "out_mbps": d_out * 8 / dt / 1e6}
+
+
 def _latest_metric(db: Session, host: str) -> Optional[models.Metric]:
     if not host or host == "—":
         return None
@@ -174,23 +209,24 @@ def build_network_view(
 
     registered = list_agents(db, include_deleted=False)
     activity = netsec_service.per_agent_activity(db)
+    hours = NETWORK_RANGES[range_key]
+    traffic = netsec_service.build_traffic(db, hours=hours, node=node)
+    traffic_all = traffic if not node else netsec_service.build_traffic(db, hours=hours)
+    traffic_by_agent = {v["agent_id"]: v for v in traffic_all["nodes"].values() if v["agent_id"]}
 
-    now = datetime.utcnow()
     agent_rows = []
     for a in registered:
         host = a.get("hostname") or a.get("agent_name", "")
-        latest = _latest_metric(db, host)
-        net_in = int(float(latest.net_in_bytes)) if latest else 0
-        net_out = int(float(latest.net_out_bytes)) if latest else 0
         act = activity.get(a.get("agent_id"), {})
         last_event = act.get("last_event")
+        tr = traffic_by_agent.get(a.get("agent_id"))
         agent_rows.append({
             "name": a.get("agent_name", "—"),
             "host": a.get("ip_address", "—"),
             "status": a.get("status", "offline"),
             "last_seen": a.get("last_seen", "—"),
-            "net_in": net_in,
-            "net_out": net_out,
+            "link": _link_rate(db, host),
+            "traffic": tr,
             "events_24h": act.get("events_24h", 0),
             "attacks_1h": act.get("attacks_1h", 0),
             "last_event": last_event.strftime("%Y-%m-%d %H:%M UTC") if last_event else "—",
@@ -201,21 +237,23 @@ def build_network_view(
 
     total_agents = len(agent_rows)
     online_agents = sum(1 for a in agent_rows if a["status"] in ("active", "HIGH LOAD"))
-    reporting_nodes = sum(1 for a in agent_rows if a["events_24h"])
+    # A node "reports" when it sent detector events or traffic samples in range.
+    reporting_nodes = sum(1 for a in agent_rows if a["events_24h"] or a["traffic"])
 
-    netsec = netsec_service.build_summary(
-        db, hours=NETWORK_RANGES[range_key], node=node, detector=detector,
-    )
+    netsec = netsec_service.build_summary(db, hours=hours, node=node, detector=detector)
     netsec["range_key"] = range_key
     netsec["ranges"] = list(NETWORK_RANGES)
     netsec["detectors"] = list(NETSEC_DETECTORS)
     netsec["reporting_nodes"] = reporting_nodes
+    # Every enrolled agent is selectable, not only nodes that already had events.
+    netsec["nodes"] = sorted(set(netsec["nodes"]) | {a["name"] for a in agent_rows if a["name"] != "—"})
 
     return {
         "agent_rows": agent_rows,
         "total_agents": total_agents,
         "online_agents": online_agents,
         "netsec": netsec,
+        "traffic": traffic,
     }
 
 
