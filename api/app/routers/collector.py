@@ -1,4 +1,5 @@
 from fastapi import APIRouter, BackgroundTasks, Request, Depends
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy.orm import Session
 from datetime import datetime, timezone
@@ -8,6 +9,7 @@ import json
 from .. import db, models
 from ..detection.engine.detection_engine import RuleEngine
 from ..auth.dependencies import require_agent_key
+from ..services import netsec_service
 
 router = APIRouter()
 
@@ -75,6 +77,27 @@ async def collect_agent_logs(
         "id": agent_meta["agent_id"],
         "name": agent_meta["agent_name"]
     }
+    is_netsec = payload.get("log_type") == netsec_service.LOG_TYPE
+
+    # 2a. Network-security events (FastNetMon / CrowdSec / nftables) go to
+    # their own table and never through the YAML detection engine. Malformed
+    # lines fall through to `logs` below so they can be debugged.
+    if is_netsec:
+        event = netsec_service.parse_line(payload.get("message", ""))
+        if event is not None:
+            try:
+                netsec_service.store_event(database, event, agent_meta)
+            except Exception as e:
+                database.rollback()
+                print(f"Failed to save netsec event: {e}")
+                # 503 tells the agent to keep the event in its offline queue.
+                return JSONResponse(
+                    status_code=503,
+                    content={"status": "error", "message": "netsec event not stored"},
+                )
+            background_tasks.add_task(forward_to_data_prepper, payload)
+            return {"status": "accepted", "netsec": "stored"}
+
     # 2. Save to PostgreSQL (for Dashboard / System Logs UI)
     try:
         # Use server ingestion time or the one provided by agent if reliable
@@ -94,6 +117,8 @@ async def collect_agent_logs(
     
     # 3. Offload tasks to background
     background_tasks.add_task(forward_to_data_prepper, payload)
+    if is_netsec:
+        return {"status": "accepted", "netsec": "invalid"}
     background_tasks.add_task(process_log_for_alerts, payload)
-    
+
     return {"status": "accepted"}

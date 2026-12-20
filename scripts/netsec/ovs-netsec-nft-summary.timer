@@ -1,0 +1,10 @@
+[Unit]
+Description=OVS netsec: nftables block set summary every 60s (Phase 3+)
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=60s
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

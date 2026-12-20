@@ -1,0 +1,11 @@
+# /etc/logrotate.d/ovs-netsec
+/var/log/ovs/netsec.jsonl {
+    daily
+    rotate 14
+    maxsize 50M
+    compress
+    delaycompress
+    missingok
+    notifempty
+    copytruncate
+}

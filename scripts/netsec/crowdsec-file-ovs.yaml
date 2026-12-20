@@ -1,0 +1,22 @@
+# CrowdSec file notification plugin -> OVS netsec feed.
+# Copy to /etc/crowdsec/notifications/file.yaml (or merge), then add
+# `ovs_netsec` under `notifications:` in /etc/crowdsec/profiles.yaml and
+# restart crowdsec. See README.md.
+#
+# Each alert becomes one JSON line in the OVS netsec schema. Phases 0-2 run
+# with NO bouncer installed, so a CrowdSec decision blocks nothing: the line
+# says action=alert, mode=alert_only. When the nftables bouncer is enabled
+# (Phase 3, NODEONE), change "action" to "ban" and "mode" to "enforce".
+type: file
+name: ovs_netsec
+log_level: info
+
+format: |
+  {{range . -}}
+  {{- $ip := "" -}}{{- if .Source -}}{{- $ip = .Source.IP -}}{{- end -}}
+  {{ dict "timestamp" .StopAt "detector" "crowdsec" "event_type" "decision" "source_ip" $ip "metric" "requests" "value" .EventsCount "action" "alert" "mode" "alert_only" "scenario" .Scenario | toJson }}
+  {{ end -}}
+
+log_path: "/var/log/ovs/netsec.jsonl"
+rotate:
+  enabled: false   # the OVS agent tails this file; rotate with logrotate copytruncate instead

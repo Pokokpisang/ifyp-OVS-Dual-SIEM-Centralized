@@ -152,6 +152,34 @@ def run_startup_migrations():
         ),
         "ALTER TABLE agent_records ADD COLUMN IF NOT EXISTS client_id INTEGER",
         "CREATE INDEX IF NOT EXISTS ix_agent_records_client_id ON agent_records (client_id)",
+        # Network monitoring (netsec feed from FastNetMon / CrowdSec / nftables)
+        (
+            "CREATE TABLE IF NOT EXISTS network_events ("
+            "  id SERIAL PRIMARY KEY,"
+            "  timestamp TIMESTAMP NOT NULL,"
+            "  received_at TIMESTAMP NOT NULL DEFAULT NOW(),"
+            "  agent_id VARCHAR,"
+            "  host VARCHAR,"
+            "  node VARCHAR,"
+            "  detector VARCHAR NOT NULL,"
+            "  event_type VARCHAR NOT NULL,"
+            "  source_ip VARCHAR,"
+            "  dest_ip VARCHAR,"
+            "  dest_port INTEGER,"
+            "  protocol VARCHAR,"
+            "  metric VARCHAR,"
+            "  value DOUBLE PRECISION,"
+            "  threshold DOUBLE PRECISION,"
+            "  action VARCHAR NOT NULL DEFAULT 'alert',"
+            "  mode VARCHAR NOT NULL DEFAULT 'alert_only',"
+            "  ttl_seconds INTEGER,"
+            "  scenario VARCHAR,"
+            "  raw TEXT"
+            ")"
+        ),
+        "CREATE INDEX IF NOT EXISTS ix_network_events_timestamp ON network_events (timestamp)",
+        "CREATE INDEX IF NOT EXISTS ix_network_events_agent_ts ON network_events (agent_id, timestamp)",
+        "CREATE INDEX IF NOT EXISTS ix_network_events_source_ip ON network_events (source_ip)",
     ]
     with db.engine.connect() as conn:
         for sql in migrations:

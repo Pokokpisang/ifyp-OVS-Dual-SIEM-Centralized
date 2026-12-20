@@ -97,6 +97,10 @@ YAML rules live under `api/app/detection/rules/` (organised by `platform/tactic/
 
 Handles fragmented auditd events where `curl http://... | bash` appears as two separate EXECVE records. Order-insensitive singleton in-memory `ProcessEventBuffer` + `DedupCache`. Env: `ENABLE_CORRELATION_ENGINE`, `CORRELATION_WINDOW_SECONDS` (10), `CORRELATION_BUFFER_TTL_SECONDS` (60), `CORRELATION_DEDUP_SECONDS` (60). **Known limitation:** buffer is in-process only.
 
+### Network monitoring feed (netsec)
+
+Host-level DDoS monitoring for game nodes. Each node runs FastNetMon (L3/L4) and CrowdSec (L7); hook scripts in `scripts/netsec/` append one JSON line per event to `/var/log/ovs/netsec.jsonl`. The agent tails it (`log_paths.netsec`, waits for the file to appear) and ships it as `log_type=netsec`, queueing to its offline queue on network errors/5xx and draining after a successful heartbeat. `/ingest/log` validates the line (`services/netsec_service.py`), stores it in `network_events` attributed to the authenticated agent, and **never** runs the YAML engine on it; malformed lines land in `logs`. The SIEM is read-only for this feed: blocking happens on the node, never from the SIEM. `/network` renders it (per-node risk, top sources/targets, event feed, alert-only vs enforce badge). Retention: `NETWORK_EVENT_RETENTION_DAYS`.
+
 ### Background tasks (main.py startup; all failure-isolated, single-process)
 
 - **Agent dead-silence sweep** — every `AGENT_SILENCE_SWEEP_SECONDS` (60): agents silent past `AGENT_SILENCE_THRESHOLD_MINUTES` (5) get ONE HIGH alert per outage episode (dedup key embeds `last_seen`). Kill-switch `AGENT_SILENCE_ALERTING_ENABLED`.
@@ -132,7 +136,7 @@ Note for scaling: these are per-process; revisit before running multiple uvicorn
 
 ### Database (PostgreSQL)
 
-SQLAlchemy models in `api/app/models.py`. Tables: `logs`, `metrics`, `alerts`, `alert_assessments`, `agent_records`, `activity_audit`, `soar_action_executions`, `ai_alert_triages`, `system_health_rules`, `server_sessions`, `users`, `clients`, `notification_channels`, `notification_deliveries`, `detection_rule_overrides`, plus legacy `detection_rules`/`rule_matches`. Startup migrations in `main.py` are raw idempotent SQL (Postgres only) — add new columns/tables there AND to the models.
+SQLAlchemy models in `api/app/models.py`. Tables: `logs`, `metrics`, `alerts`, `alert_assessments`, `agent_records`, `activity_audit`, `soar_action_executions`, `ai_alert_triages`, `system_health_rules`, `server_sessions`, `users`, `clients`, `notification_channels`, `notification_deliveries`, `detection_rule_overrides`, `network_events`, plus legacy `detection_rules`/`rule_matches`. Startup migrations in `main.py` are raw idempotent SQL (Postgres only) — add new columns/tables there AND to the models.
 
 ### HTML Routes (all under the role-aware shell in `templates/base.html`)
 

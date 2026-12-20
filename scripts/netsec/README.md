@@ -1,0 +1,94 @@
+# OVS netsec hooks (Phase 0/1: alert-only)
+
+These scripts feed host-level DDoS and abuse detections into the OVS SIEM's
+**Network** page. Every detector writes one JSON line per event to
+`/var/log/ovs/netsec.jsonl`; the OVS agent tails that file (`log_paths.netsec`)
+and ships it to `POST /ingest/log` as `log_type=netsec`. If the SIEM is down or
+the uplink is saturated, the agent keeps netsec events in its offline queue and
+resends them once heartbeats succeed again.
+
+**Nothing here blocks traffic.** The SIEM is read-only for this feed. In
+Phases 0 to 2 every event is `action=alert`, `mode=alert_only`.
+
+| File | Detector | Install to |
+| --- | --- | --- |
+| `netsec_emit.py` | shared writer (flock, JSONL) | `/opt/ovs/netsec/` |
+| `fastnetmon_notify.py` | FastNetMon Community notify script | `/opt/ovs/netsec/` |
+| `crowdsec-file-ovs.yaml` | CrowdSec file notification plugin | `/etc/crowdsec/notifications/` |
+| `nftables_summary.py` + `ovs-netsec-nft-summary.{service,timer}` | nftables block set (Phase 3+) | `/opt/ovs/netsec/`, `/etc/systemd/system/` |
+| `logrotate-ovs-netsec` | rotation for the feed | `/etc/logrotate.d/ovs-netsec` |
+
+## Event line format
+
+```json
+{"timestamp":"2026-12-20T08:00:00Z","detector":"fastnetmon","event_type":"attack_start",
+ "dest_ip":"139.99.36.18","metric":"pps","value":48000,"threshold":20000,
+ "action":"alert","mode":"alert_only","scenario":"incoming_flood","raw":"..."}
+```
+
+| Field | Values |
+| --- | --- |
+| `detector` | `fastnetmon`, `crowdsec`, `nftables` |
+| `event_type` | `attack_start`, `attack_end`, `decision`, `block_summary` |
+| `source_ip`, `dest_ip` | IPv4 or IPv6, optional |
+| `dest_port`, `protocol` | optional |
+| `metric` | `pps`, `bps`, `flows`, `conns`, `requests`, `packets` |
+| `value`, `threshold` | non-negative numbers, optional |
+| `action` | `alert` (default), `ban`, `unban` |
+| `mode` | `alert_only` (default), `enforce` |
+| `ttl` | seconds, optional |
+| `scenario`, `raw` | free text / original payload, optional |
+
+The node name is never read from the line; the SIEM takes it from the agent's
+key. Invalid lines are kept in the Logs page (`log_type=netsec`) for debugging
+and never reach the detection engine.
+
+## Per-node setup (run by an operator, not automated)
+
+1. Enroll the node as an OVS agent (Agents → Deploy). Agents built from this
+   branch tail `/var/log/ovs/netsec.jsonl` by default; older installs need
+   `netsec: "/var/log/ovs/netsec.jsonl"` under `log_paths:` in the agent config.
+2. Copy the scripts:
+   ```bash
+   sudo install -d -m 755 /opt/ovs/netsec
+   sudo install -m 755 netsec_emit.py fastnetmon_notify.py nftables_summary.py /opt/ovs/netsec/
+   sudo install -m 644 logrotate-ovs-netsec /etc/logrotate.d/ovs-netsec
+   ```
+3. **FastNetMon (all four nodes).** In `/etc/fastnetmon.conf`, with AF_PACKET
+   on the main NIC and the node's IPs in `networks_list`:
+   ```
+   enable_ban = on
+   notify_script_path = /opt/ovs/netsec/fastnetmon_notify.py
+   ```
+   Do not configure BGP, ExaBGP or a blackhole: FastNetMon's "ban" is only the
+   hook that calls the script. Optionally set `OVS_FNM_PPS_THRESHOLD` in the
+   service environment so the threshold appears next to each value.
+4. **CrowdSec (NODEONE first; optional on game nodes).** Install with the
+   nginx, sshd and mail collections, **no bouncer**. Copy
+   `crowdsec-file-ovs.yaml` to `/etc/crowdsec/notifications/`, add
+   `- ovs_netsec` under `notifications:` in `/etc/crowdsec/profiles.yaml`, then
+   `sudo systemctl restart crowdsec`.
+5. Check the feed: `sudo tail -f /var/log/ovs/netsec.jsonl`, then the Network
+   page in the SIEM.
+
+The nftables timer is for Phase 3+ only, once the `ovs_ddos_block` set exists.
+Until then it exits quietly; there is no need to enable it.
+
+## To verify on the installed versions
+
+- **FastNetMon target vs source.** FastNetMon's notify script receives the
+  *protected* host IP (the victim on this node), not the attacker. The script
+  records it as `dest_ip`. Attacker hints are only in the stdin details, kept
+  in `raw`. Per-attacker banning needs those details parsed, which is a
+  Phase 4 design question.
+- **FastNetMon stdin.** On `ban` FastNetMon writes attack details to stdin and
+  expects them to be read; the script always drains stdin.
+- **CrowdSec template.** The `format` uses sprig `dict`/`toJson`, as in the
+  plugin's default. Check one line with
+  `cscli notifications test ovs_netsec` after install.
+- **nftables JSON.** `nftables_summary.py` reads `expires` and `counter` per
+  element; confirm with `nft -j list set inet ovs ovs_ddos_block` when the set
+  is created.
+
+Docs: [FastNetMon notify script](https://fastnetmon.com/notify-script-in-bash),
+[CrowdSec file plugin](https://docs.crowdsec.net/docs/local_api/notification_plugins/file).

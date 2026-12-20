@@ -9,10 +9,16 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
+// DefaultNetsecLogPath is where the netsec hook scripts append events.
+const DefaultNetsecLogPath = "/var/log/ovs/netsec.jsonl"
+
 type LogPaths struct {
 	Auth   string `yaml:"auth"`
 	Syslog string `yaml:"syslog"`
 	Auditd string `yaml:"auditd"`
+	// Netsec is a JSONL file of network-security events (FastNetMon,
+	// CrowdSec, nftables) written by local hook scripts. See scripts/netsec/.
+	Netsec string `yaml:"netsec"`
 }
 
 type Config struct {
@@ -105,6 +111,7 @@ func getDefaultLogPaths(osID, osLike string) LogPaths {
 		Auth:   "/var/log/auth.log",
 		Syslog: "/var/log/syslog",
 		Auditd: "/var/log/audit/audit.log",
+		Netsec: DefaultNetsecLogPath,
 	}
 
 	// Check for RHEL/Rocky/CentOS
