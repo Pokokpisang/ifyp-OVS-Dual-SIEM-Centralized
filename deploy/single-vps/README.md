@@ -68,6 +68,11 @@ docker run --rm -v "$PWD/agent:/src" -v "$PWD/api/downloads:/out" -w /src golang
 
 ## 5. Start
 
+Use Compose v2. If `docker compose version` fails, use the binary committed
+at the repo root instead (`sudo ../../docker-compose-v2 ...` from this
+folder). Do not use the old apt `docker-compose` 1.29: with current Docker
+Engine it crashes on recreate with `KeyError: 'ContainerConfig'`.
+
 ```bash
 cd deploy/single-vps
 sudo docker compose up -d --build
