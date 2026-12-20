@@ -1,0 +1,333 @@
+{% extends "base.html" %}
+{% from "_time.html" import ts, tz_toggle %}
+{% set a = attack %}
+{% set r = a.report %}
+{% block title %}Attack on {{ a.target or a.node }} · OVS SIEM{% endblock %}
+{% block page_title %}Attack details{% endblock %}
+
+{% block head %}
+<style>
+  .tr-chart { position: relative; height: 260px; }
+  .tr-chart svg { width: 100%; height: 100%; display: block; overflow: visible; }
+  .tr-key { display: inline-flex; align-items: center; gap: 6px; padding: 2px 6px; margin: -2px -6px; border-radius: 2px; cursor: pointer; }
+  .tr-key:hover { color: var(--ovs-text); }
+  .tr-key[aria-pressed="false"] { opacity: .45; text-decoration: line-through; }
+  .tr-key:focus-visible { outline: 2px solid var(--ovs-brand); outline-offset: 2px; }
+  .tr-tip {
+    position: absolute; pointer-events: none; min-width: 160px; padding: 8px 10px; border-radius: 6px;
+    font-size: 11px; line-height: 1.5; white-space: nowrap; transform: translate(12px, -50%);
+  }
+  .at-dense { font-size: .78rem; }
+  .at-dense th, .at-dense td { padding: 8px 10px; }
+  .at-share { height: 4px; background: var(--ovs-surface-3); }
+  .at-share > span { display: block; height: 100%; background: var(--ovs-text-2); }
+  .at-raw { max-height: 420px; overflow: auto; white-space: pre; font-size: .74rem; line-height: 1.55; }
+</style>
+{% endblock %}
+
+{% block header_actions %}
+<div class="flex items-center gap-2">
+  {{ tz_toggle() }}
+  <a href="/network?node={{ (a.node or '')|urlencode }}" class="ovs-btn ovs-btn--sm ovs-btn--ghost">
+    <span class="material-symbols-outlined">arrow_back</span>Network</a>
+</div>
+{% endblock %}
+
+{% block main_content %}
+<div class="px-4 lg:px-6 py-5 grid gap-4">
+
+<!-- ========== Summary ========== -->
+<section class="ovs-card">
+  <div class="ovs-card__head">
+    <div class="min-w-0">
+      <div class="ovs-kicker">{{ a.detector }} · {{ a.direction }}</div>
+      <h2 class="ovs-card__title mt-1 font-head text-[1.35rem]">{{ label }} on <span class="font-mono">{{ a.target or "—" }}{% if a.dest_port is not none %}:{{ a.dest_port }}{% endif %}</span></h2>
+      <p class="ovs-card__sub font-mono">
+        {{ a.node or "unknown node" }} ·
+        started {{ ts(a.start, "ymd-hms", show_zone=true) }}
+        {% if a.end %} · cleared {{ ts(a.end, "ymd-hms", show_zone=true) }}{% endif %}
+        {% if a.duration_s is not none %} · {{ (a.duration_s // 60)|int }}m {{ (a.duration_s % 60)|int }}s{% if a.ongoing %} so far{% endif %}{% endif %}
+      </p>
+    </div>
+    <div class="flex items-center gap-2 shrink-0">
+      {% if a.ongoing %}
+      <span class="ovs-tag ovs-tag--caps ovs-tag--danger"><span class="material-symbols-outlined">warning</span>Ongoing</span>
+      {% elif a.end %}
+      <span class="ovs-tag ovs-tag--caps ovs-tag--ok"><span class="material-symbols-outlined">check_circle</span>Cleared</span>
+      {% else %}
+      <span class="ovs-tag ovs-tag--caps" title="No attack_end arrived within 24 hours of the start">No end reported</span>
+      {% endif %}
+      {% if a.mode == 'enforce' %}
+      <span class="ovs-tag ovs-tag--caps ovs-tag--danger"><span class="material-symbols-outlined">block</span>Enforced on node</span>
+      {% else %}
+      <span class="ovs-tag ovs-tag--caps ovs-tag--ok" title="The node detected and reported this; nothing was blocked."><span class="material-symbols-outlined">visibility</span>Alert-only</span>
+      {% endif %}
+    </div>
+  </div>
+</section>
+
+{% if a.detector == 'fastnetmon' %}
+<div class="ovs-card ovs-notice">
+  <span class="material-symbols-outlined text-[18px] text-info">info</span>
+  <span>"Cleared" is when FastNetMon lifted its flag, which happens only after its ban time (default 1900 s) once the flood stops.
+  The chart below shows when traffic really dropped. The numbers in the report are FastNetMon's snapshot at the moment it flagged the IP.</span>
+</div>
+{% endif %}
+
+<!-- ========== Headline numbers ========== -->
+{% set tp = window.target_peak %}
+<div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4">
+  {% set cards = [
+    ("speed", "Peak attack power", ("{:,.0f}".format(a.peak_pps) if a.peak_pps is not none else "—"), ("pps" if a.peak_pps is not none else ""),
+      ("initial {:,.0f} pps".format(r.initial_pps) if r and r.initial_pps is not none else "reported by the detector")),
+    ("south_west", "Traffic in at detection", ("{:,.0f}".format(r.in_mbps) if r and r.in_mbps is not none else "—"), ("Mbps" if r and r.in_mbps is not none else ""),
+      ("{:,.0f} pps · {:,.0f} flows/s".format(r.in_pps or 0, r.in_flows or 0) if r and r.in_pps is not none else "no report")),
+    ("flag", "Threshold", ("{:,.0f}".format(a.threshold) if a.threshold is not none else "—"), (a.metric or "" if a.threshold is not none else ""),
+      ("tripped at {:,.0f} {}".format(a.value, a.metric or "") if a.value is not none else "set on the node")),
+    ("lan", "Protocol", ((r.protocol if r else none) or a.protocol or "—"), "", ((label if r.attack_type else "type not classified") if r else "")),
+    ("public", "Sources sampled", ((r.top_sources|length) if r else "—"), "",
+      ("from {} sampled packets".format(r.packets_total) if r else "no packet sample")),
+    ("monitoring", "Sampler peak on target", ("{:,.0f}".format(tp.pps_max) if tp else "—"), ("pps" if tp else ""),
+      ("10 s peak · {:,.1f} Mbps max".format(tp.mbps_max) if tp else "no sampler data in the window")),
+  ] %}
+  {% for icon, lbl, value, unit, sub in cards %}
+  <div class="ovs-card ovs-stat">
+    <div class="ovs-stat__label"><span class="material-symbols-outlined">{{ icon }}</span>{{ lbl }}</div>
+    <div class="ovs-stat__value">{{ value }}{% if unit %} <small>{{ unit }}</small>{% endif %}</div>
+    <div class="ovs-stat__note">{{ sub }}</div>
+  </div>
+  {% endfor %}
+</div>
+
+{% if not r %}
+<div class="ovs-card ovs-notice">
+  <span class="material-symbols-outlined text-[18px] text-severity-warning">report</span>
+  <span>No detector report came with this event, so there is no protocol breakdown or packet sample.
+  {% if a.detector == 'fastnetmon' %}FastNetMon writes its report to the notify script's stdin on every flag; check that the node runs
+  <code class="font-mono">scripts/netsec/fastnetmon_notify.py</code> as <code class="font-mono">notify_script_path</code>.{% endif %}</span>
+</div>
+{% endif %}
+
+<!-- ========== Traffic around the attack ========== -->
+{% set series_cls = ["series-1", "series-2", "series-3", "series-4"] %}{# classes used: bg-series-1 bg-series-2 bg-series-3 bg-series-4 #}
+<section class="ovs-card">
+  <div class="ovs-card__head ovs-card__head--line">
+    <div>
+      <div class="ovs-kicker">Traffic</div>
+      <h2 class="ovs-card__title mt-1">{{ a.node }} by IP around the attack</h2>
+      <p class="ovs-card__sub">From the node's own count-only nftables sampler, 5-minute averages. The shaded band is the attack window; the attacked IP's line turns red inside it.</p>
+    </div>
+    {% if chart.series %}
+    <div class="ovs-seg" role="group" aria-label="Measure">
+      <button type="button" data-measure="pps" class="tr-measure font-mono" aria-pressed="true">In pps</button>
+      <button type="button" data-measure="mbps" class="tr-measure font-mono" aria-pressed="false">In Mbps</button>
+      {% if window.has_out %}
+      <button type="button" data-measure="out_pps" class="tr-measure font-mono" aria-pressed="false">Out pps</button>
+      <button type="button" data-measure="out_mbps" class="tr-measure font-mono" aria-pressed="false">Out Mbps</button>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+  {% if chart.series %}
+  <div class="px-5 pt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-[11px] font-mono text-text-muted" id="tr-legend">
+    {% for sr in chart.series %}
+    <button type="button" class="tr-key" aria-pressed="true" title="Show or hide {{ sr.node }}"><span class="tr-swatch inline-block w-3 h-[2px] rounded bg-{{ series_cls[loop.index0 % 4] }}"></span>{{ sr.node }}</button>
+    {% endfor %}
+    <span class="inline-flex items-center gap-1.5" id="tr-attack-key"><span class="tr-swatch inline-block w-3 h-[2px] rounded bg-severity-critical"></span>attack window</span>
+    <span class="ml-auto inline-flex items-center gap-2">
+      <span class="text-text-dim" id="tr-zoom-label" hidden></span>
+      <button type="button" class="ovs-btn ovs-btn--sm ovs-btn--ghost" id="tr-reset" hidden>
+        <span class="material-symbols-outlined">zoom_out</span>Reset zoom</button>
+      <span class="text-text-dim" id="tr-hint">Drag across the chart to zoom · click a name to hide it</span>
+    </span>
+  </div>
+  <div class="px-5 pb-4 pt-2">
+    <div class="tr-chart" id="tr-chart" aria-label="Traffic around the attack; the busiest ports are in the table below"></div>
+  </div>
+  {% else %}
+  <div class="px-6 py-10 text-center text-sm text-text-muted">
+    No traffic samples from {{ a.node }} around this attack. Start the traffic sampler on the node
+    (<code class="font-mono">scripts/netsec/README.md</code>, step 6) to see traffic next to future attacks.
+  </div>
+  {% endif %}
+</section>
+
+<div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
+  <!-- ========== Protocol breakdown ========== -->
+  <section class="ovs-card">
+    <div class="ovs-card__head ovs-card__head--line block">
+      <div class="ovs-kicker">Report</div>
+      <h2 class="ovs-card__title mt-1">Protocol breakdown</h2>
+      <p class="ovs-card__sub">Traffic to and from {{ a.target or "the target" }} when FastNetMon flagged it.</p>
+    </div>
+    <table class="ovs-tbl at-dense">
+      <thead class="ovs-thead"><tr><th>Protocol</th><th>In pps</th><th>In Mbps</th><th>Out pps</th><th>Out Mbps</th></tr></thead>
+      <tbody>
+        {% for b in (r.breakdown if r else []) %}
+        <tr>
+          <td class="{% if b.key == 'total' %}text-text-main font-medium{% else %}text-text-muted{% endif %}">{{ b.label }}</td>
+          {% for v in [b.in_pps, b.in_mbps, b.out_pps, b.out_mbps] %}
+          <td class="font-mono {% if v %}text-text-main{% else %}text-text-dim{% endif %}">{% if v is not none %}{{ "{:,.0f}".format(v) }}{% else %}—{% endif %}</td>
+          {% endfor %}
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="text-center py-6 text-text-dim">No breakdown in this event.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% if r and r.avg_packet_size %}
+    <div class="px-5 py-3 text-xs text-text-muted border-t border-line">Average sampled packet size <span class="font-mono text-text-main">{{ "{:,.0f}".format(r.avg_packet_size) }} bytes</span>{% if r.out_mbps is not none %} · out at detection <span class="font-mono text-text-main">{{ "{:,.0f}".format(r.out_mbps) }} Mbps</span>{% endif %}</div>
+    {% endif %}
+  </section>
+
+  <!-- ========== Sources ========== -->
+  <section class="ovs-card">
+    <div class="ovs-card__head ovs-card__head--line block">
+      <div class="ovs-kicker">Sources</div>
+      <h2 class="ovs-card__title mt-1">Top sources in the packet sample</h2>
+      <p class="ovs-card__sub">From the packets FastNetMon captured at detection (<span class="font-mono">ban_details_records_count</span>). Spoofed UDP floods forge sources; treat these as leads, not attribution.</p>
+    </div>
+    <table class="ovs-tbl at-dense">
+      <thead class="ovs-thead"><tr><th>Source IP</th><th>Packets</th><th class="w-[34%]">Share</th></tr></thead>
+      <tbody>
+        {% for s in (r.top_sources if r else []) %}
+        <tr>
+          <td class="font-mono text-text-main">{{ s.key }}</td>
+          <td class="font-mono text-text-main">{{ s.packets }}</td>
+          <td><div class="flex items-center gap-2"><div class="at-share flex-1"><span style="width: {{ (s.share * 100)|round(1) }}%"></span></div><span class="font-mono text-text-muted w-10 text-right">{{ (s.share * 100)|round|int }}%</span></div></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="3" class="text-center py-6 text-text-dim">No packet sample in this event.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% if window.busiest_source %}
+    <div class="px-5 py-3 text-xs text-text-muted border-t border-line">
+      Sampler's busiest single source during the attack:
+      <span class="font-mono text-text-main">{{ window.busiest_source.ip }}</span> at
+      <span class="font-mono text-text-main">{{ "{:,.0f}".format(window.busiest_source.pps or 0) }} pps</span>
+      ({{ ts(window.busiest_source.at, "hm", show_zone=true) }}){% if window.active_sources_max %} · up to <span class="font-mono text-text-main">{{ "{:,}".format(window.active_sources_max) }}</span> active sources{% endif %}
+    </div>
+    {% endif %}
+  </section>
+</div>
+
+<div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
+  <!-- ========== Ports hit (packet sample) ========== -->
+  <section class="ovs-card">
+    <div class="ovs-card__head ovs-card__head--line block">
+      <div class="ovs-kicker">Targets</div>
+      <h2 class="ovs-card__title mt-1">Ports in the packet sample</h2>
+      <p class="ovs-card__sub">Destination ports on {{ a.target or "the target" }}, and the source ports the flood came from (a fixed source port such as udp/53, 123 or 11211 points to a reflection attack).</p>
+    </div>
+    <div class="grid grid-cols-2 gap-px bg-line">
+      {% for title, rows in [("Destination port", r.top_ports if r else []), ("Source port", r.top_source_ports if r else [])] %}
+      <div class="bg-card-dark">
+        <table class="ovs-tbl at-dense">
+          <thead class="ovs-thead"><tr><th>{{ title }}</th><th>Packets</th><th>Share</th></tr></thead>
+          <tbody>
+            {% for p in rows %}
+            <tr><td class="font-mono text-text-main">{{ p.key }}</td><td class="font-mono text-text-main">{{ p.packets }}</td><td class="font-mono text-text-muted">{{ (p.share * 100)|round|int }}%</td></tr>
+            {% else %}
+            <tr><td colspan="3" class="text-center py-6 text-text-dim">No sample.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <!-- ========== Busiest ports (sampler) ========== -->
+  <section class="ovs-card">
+    <div class="ovs-card__head ovs-card__head--line block">
+      <div class="ovs-kicker">Sampler</div>
+      <h2 class="ovs-card__title mt-1">Busiest game ports during the attack</h2>
+      <p class="ovs-card__sub">Highest 5-minute average per IP and port on {{ a.node }} while the attack ran.</p>
+    </div>
+    <table class="ovs-tbl at-dense">
+      <thead class="ovs-thead"><tr><th>IP : port</th><th>Proto</th><th>In pps</th><th>In Mbps</th><th title="Highest 10 s rate">Peak 10 s</th></tr></thead>
+      <tbody>
+        {% for p in window.ports %}
+        <tr>
+          <td class="font-mono {% if p.ip == a.target %}text-text-main{% else %}text-text-muted{% endif %}">{{ p.ip }}:{{ p.port }}</td>
+          <td class="font-mono text-text-muted">{{ p.protocol }}</td>
+          <td class="font-mono text-text-main">{{ "{:,.0f}".format(p.pps) }}</td>
+          <td class="font-mono text-text-main">{{ "{:,.2f}".format(p.mbps) }}</td>
+          <td class="font-mono text-text-muted">{{ "{:,.0f}".format(p.peak_pps) }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="text-center py-6 text-text-dim">No per-port samples while the attack ran.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+</div>
+
+<!-- ========== Packet sample ========== -->
+{% if r and r.packets %}
+<section class="ovs-card">
+  <div class="ovs-card__head ovs-card__head--line block">
+    <div class="ovs-kicker">Evidence</div>
+    <h2 class="ovs-card__title mt-1">Sampled attack packets <span class="ml-2 text-xs font-mono font-normal text-text-dim">{{ r.packets|length }}{% if r.packets_total > r.packets|length %} of {{ r.packets_total }}{% endif %}</span></h2>
+    <p class="ovs-card__sub">Headers only, as FastNetMon captured them. Times are the node's clock as printed in the report.</p>
+  </div>
+  <div class="overflow-x-auto">
+    <table class="ovs-tbl at-dense">
+      <thead class="ovs-thead"><tr><th>Time (node)</th><th>Source</th><th>Destination</th><th>Proto</th><th>Flags</th><th>Size</th><th>TTL</th><th>Frag</th></tr></thead>
+      <tbody>
+        {% for p in r.packets %}
+        <tr>
+          <td class="font-mono text-text-muted">{{ p.time }}</td>
+          <td class="font-mono text-text-main">{{ p.src }}:{{ p.sport }}</td>
+          <td class="font-mono text-text-muted">{{ p.dst }}:{{ p.dport }}</td>
+          <td class="font-mono text-text-muted">{{ p.protocol }}</td>
+          <td class="font-mono text-text-muted">{{ p.flags or "—" }}</td>
+          <td class="font-mono text-text-main">{% if p.size %}{{ p.size }} B{% else %}—{% endif %}</td>
+          <td class="font-mono text-text-muted">{{ p.ttl if p.ttl is not none else "—" }}</td>
+          <td class="font-mono text-text-muted">{{ "yes" if p.fragmented else "no" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+
+<!-- ========== Raw ========== -->
+{% if a.raw %}
+<section class="ovs-card">
+  <details>
+    <summary class="ovs-card__head cursor-pointer list-none">
+      <div>
+        <div class="ovs-kicker">Raw</div>
+        <h2 class="ovs-card__title mt-1">Detector report as received</h2>
+        <p class="ovs-card__sub">Exactly what {{ a.detector }} sent with this event (stored up to 8,000 characters). Click to expand.</p>
+      </div>
+      <span class="material-symbols-outlined text-text-muted">expand_more</span>
+    </summary>
+    <pre class="at-raw font-mono text-text-2 px-5 pb-5">{{ a.raw }}</pre>
+  </details>
+</section>
+{% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if chart.series %}
+<script type="application/json" id="tr-data">{{ chart|tojson }}</script>
+<script src="/static/js/traffic-chart.js?v=2.14.0"></script>
+<script>
+  OVSTrafficChart.mount({
+    root: document.getElementById("tr-chart"),
+    data: JSON.parse(document.getElementById("tr-data").textContent),
+    keys: Array.prototype.slice.call(document.querySelectorAll("#tr-legend .tr-key")),
+    attackSwatch: document.querySelector("#tr-attack-key .tr-swatch"),
+    measureButtons: Array.prototype.slice.call(document.querySelectorAll(".tr-measure")),
+    resetZoom: document.getElementById("tr-reset"),
+    zoomLabel: document.getElementById("tr-zoom-label"),
+    hint: document.getElementById("tr-hint"),
+  });
+</script>
+{% endif %}
+{% endblock %}

@@ -355,6 +355,25 @@ def view_network(
 
 
 @router.get(
+    "/network/attacks/{event_id}",
+    response_class=HTMLResponse,
+    dependencies=[Depends(require_analyst_html)],
+)
+def view_network_attack(
+    request: Request,
+    event_id: int,
+    database: Session = Depends(db.get_db),
+):
+    """One DDoS attack: FastNetMon's report (type, protocol breakdown, sampled
+    packets and sources) and the node's own traffic around it. Read-only."""
+    ctx = dashboard_service.build_attack_view(database, event_id)
+    if ctx is None:
+        return templates.TemplateResponse(
+            "404.html", {"request": request, "path": request.url.path}, status_code=404)
+    return templates.TemplateResponse("network_attack.html", {"request": request, **ctx})
+
+
+@router.get(
     "/network/baseline",
     response_class=HTMLResponse,
     dependencies=[Depends(require_analyst_html)],

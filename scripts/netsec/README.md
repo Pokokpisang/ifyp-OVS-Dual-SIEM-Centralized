@@ -69,6 +69,12 @@ and never reach the detection engine.
    hook that calls the script. Optionally set `OVS_FNM_PPS_THRESHOLD` in the
    service environment so the threshold appears next to each value.
 
+   On every attack FastNetMon passes the script a report (attack type,
+   per-protocol pps/Mbps, and a sample of attack packets with source IPs and
+   ports). The script ships it in `raw`, and the SIEM shows it on the attack
+   details page (`/network/attacks/<id>`, linked from the Network page).
+   `ban_details_records_count` (default 20) sets how many packets are sampled.
+
    FastNetMon runs its hook as the `fastnetmon` user, while the traffic
    sampler and CrowdSec run as root. Let it write to the feed:
    ```bash

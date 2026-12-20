@@ -380,7 +380,8 @@ TRAFFIC_FRESH_SECONDS = 15 * 60
 TRAFFIC_MAX_POINTS = 288
 
 
-def build_traffic(db: Session, *, hours: int = 24, node: Optional[str] = None) -> dict:
+def build_traffic(db: Session, *, hours: int = 24, node: Optional[str] = None,
+                  start: Optional[datetime] = None, end: Optional[datetime] = None) -> dict:
     """Traffic to and from the watched (game) IPs, from `traffic_samples`.
 
     One sample window holds one `ip`-scope row per watched IP (inbound, plus
@@ -389,14 +390,19 @@ def build_traffic(db: Session, *, hours: int = 24, node: Optional[str] = None) -
     per-port breakdown, range peaks, and bucketed time series for the chart
     (per node; per IP too when *node* is set). Everything is measured on the
     node by nftables counters; nothing here is estimated.
+
+    *start*/*end* (naive UTC) pick an explicit window instead of the last
+    *hours*, e.g. the minutes around one attack.
     """
     now = datetime.utcnow()
-    since = now - timedelta(hours=hours)
+    since = start or (now - timedelta(hours=hours))
+    until = end or now
+    hours = max((until - since).total_seconds() / 3600, 1 / 12)
     S = models.TrafficSample
 
     q = db.query(S.node, S.agent_id, S.timestamp, S.dest_ip, S.pps_avg, S.pps_max,
                  S.bps_avg, S.bps_max, S.out_pps_avg, S.out_bps_avg).filter(
-        S.scope == "ip", S.timestamp >= since)
+        S.scope == "ip", S.timestamp >= since, S.timestamp <= until)
     if node:
         q = q.filter(S.node == node)
 
@@ -418,7 +424,7 @@ def build_traffic(db: Session, *, hours: int = 24, node: Optional[str] = None) -
 
     # Source-side context (busiest single source) from the node-scope rows.
     src_q = db.query(S.node, S.timestamp, S.src_active_max, S.src_top_ip, S.src_top_pps).filter(
-        S.scope == "node", S.timestamp >= since)
+        S.scope == "node", S.timestamp >= since, S.timestamp <= until)
     if node:
         src_q = src_q.filter(S.node == node)
     sources = {(n, ts): (active, top_ip, top_pps) for n, ts, active, top_ip, top_pps in src_q.all()}

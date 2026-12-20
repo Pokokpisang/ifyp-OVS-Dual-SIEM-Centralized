@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_time.html" import ts, tz_toggle %}
 {% block title %}Network Monitoring · OVS SIEM{% endblock %}
 {% block page_title %}Network Monitoring{% endblock %}
 
@@ -18,6 +19,10 @@
   .risk-pill .dot { width: 6px; height: 6px; border-radius: 999px; background: currentColor; }
   .tr-chart { position: relative; height: 240px; }
   .tr-chart svg { width: 100%; height: 100%; display: block; overflow: visible; }
+  .tr-key { display: inline-flex; align-items: center; gap: 6px; padding: 2px 6px; margin: -2px -6px; border-radius: 2px; cursor: pointer; }
+  .tr-key:hover { color: var(--ovs-text); }
+  .tr-key[aria-pressed="false"] { opacity: .45; text-decoration: line-through; }
+  .tr-key:focus-visible { outline: 2px solid var(--ovs-brand); outline-offset: 2px; }
   .tr-tip {
     position: absolute; pointer-events: none; min-width: 160px; padding: 8px 10px; border-radius: 6px;
     font-size: 11px; line-height: 1.5; white-space: nowrap; transform: translate(12px, -50%);
@@ -85,6 +90,10 @@
       {% endfor %}
     </select>
   </label>
+  <div class="flex flex-col gap-1">
+    <span class="ovs-field-label">Time zone</span>
+    {{ tz_toggle() }}
+  </div>
   <noscript><button type="submit" class="ovs-btn ovs-btn--sm">Apply</button></noscript>
   {% if netsec.node or netsec.detector or netsec.range_key != "24h" %}
   <a href="/network" class="ovs-btn ovs-btn--sm ovs-btn--ghost">Reset</a>
@@ -151,11 +160,19 @@
     {% endif %}
   </div>
   {% if chart_series %}
-  <div class="px-5 pt-4 flex flex-wrap gap-4 text-[11px] font-mono text-text-muted" id="tr-legend">
+  <div class="px-5 pt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-[11px] font-mono text-text-muted" id="tr-legend">
     {% for sr in chart_series %}
     {% set slot = series_cls[loop.index0 % 4] if by_ip else (series_cls[netsec.nodes.index(sr.node) % 4] if sr.node in netsec.nodes else series_cls[loop.index0 % 4]) %}
-    <span class="inline-flex items-center gap-1.5"><span class="inline-block w-3 h-[2px] rounded bg-{{ slot }}"></span>{{ sr.node }}</span>
+    <button type="button" class="tr-key" aria-pressed="true" title="Show or hide {{ sr.node }}"><span class="tr-swatch inline-block w-3 h-[2px] rounded bg-{{ slot }}"></span>{{ sr.node }}</button>
     {% endfor %}
+    <span class="inline-flex items-center gap-1.5 {% if not chart_attacks %}hidden{% endif %}" id="tr-attack-key">
+      <span class="tr-swatch inline-block w-3 h-[2px] rounded bg-severity-critical"></span>attack window</span>
+    <span class="ml-auto inline-flex items-center gap-2">
+      <span class="text-text-dim" id="tr-zoom-label" hidden></span>
+      <button type="button" class="ovs-btn ovs-btn--sm ovs-btn--ghost" id="tr-reset" hidden>
+        <span class="material-symbols-outlined">zoom_out</span>Reset zoom</button>
+      <span class="text-text-dim" id="tr-hint">Drag across the chart to zoom · click a name to hide it</span>
+    </span>
   </div>
   <div class="px-5 pb-4 pt-2">
     <div class="tr-chart" id="tr-chart" aria-label="Traffic chart; values are also in the Nodes table below"></div>
@@ -167,6 +184,47 @@
   </div>
   {% endif %}
 </section>
+
+<!-- ========== Attacks ========== -->
+{% if attacks %}
+<section class="ovs-card" id="attacks">
+  <div class="ovs-card__head ovs-card__head--line block">
+    <div class="ovs-kicker">Attacks</div>
+    <h2 class="ovs-card__title mt-1">Attacks in range <span class="ml-2 text-xs font-mono font-normal text-text-dim">{{ attacks|length }}</span></h2>
+    <p class="ovs-card__sub">One row per FastNetMon flag, start to clear. FastNetMon clears a flag only after its ban time (default 1900 s) once the flood stops, so the real flood is usually shorter: the chart above shows when traffic actually dropped.</p>
+  </div>
+  <div class="overflow-x-auto">
+    <table class="ovs-tbl nm-dense">
+      <thead>
+        <tr><th>Started (<span class="ovs-tz-label">UTC</span>)</th><th>Cleared</th><th>Duration</th><th>Node</th><th>Target</th>
+          <th>Type</th><th>Protocol</th><th title="Peak attack power FastNetMon reported">Peak</th><th>Main source</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for a in attacks %}
+        <tr>
+          <td class="font-mono text-text-main">{{ ts(a.start) }}</td>
+          <td class="font-mono">
+            {% if a.end %}<span class="text-text-muted">{{ ts(a.end) }}</span>
+            {% elif a.ongoing %}<span class="ovs-tag ovs-tag--danger"><span class="material-symbols-outlined">warning</span>ongoing</span>
+            {% else %}<span class="text-text-dim" title="No attack_end arrived within 24 h">no end reported</span>{% endif %}
+          </td>
+          <td class="font-mono text-text-muted">{% if a.duration_s is not none %}{{ (a.duration_s // 60)|int }}m {{ (a.duration_s % 60)|int }}s{% else %}—{% endif %}</td>
+          <td class="font-mono text-text-main">{{ a.node or "—" }}</td>
+          <td class="font-mono text-text-main">{{ a.target or "—" }}{% if a.dest_port is not none %}:{{ a.dest_port }}{% endif %}
+            {% if a.direction == 'outgoing' %}<span class="block text-[10px] text-severity-warning">outgoing from this IP</span>{% endif %}</td>
+          <td class="text-text-main">{{ a.label }}</td>
+          <td class="font-mono text-text-muted">{{ a.protocol or "—" }}</td>
+          <td class="font-mono text-text-main">{% if a.peak_pps is not none %}{{ "{:,.0f}".format(a.peak_pps) }} <span class="text-text-dim">pps</span>{% else %}—{% endif %}
+            {% if a.in_mbps is not none %}<span class="block text-text-dim">{{ "{:,.0f}".format(a.in_mbps) }} Mbps in</span>{% endif %}</td>
+          <td class="font-mono text-text-muted" title="Most-sampled source in FastNetMon's packet dump. Spoofed floods forge sources; treat as a lead.">{{ a.top_source or "—" }}</td>
+          <td class="text-right"><a href="/network/attacks/{{ a.id }}" class="ovs-btn ovs-btn--sm">Details</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
 
 {% if netsec.total == 0 %}
 <!-- ========== Empty state (detector events) ========== -->
@@ -240,7 +298,7 @@
             <div class="grid grid-cols-1 xl:grid-cols-2 gap-px bg-line">
               <div class="bg-elev">
                 <div class="px-5 pt-3 pb-1 text-xs font-medium text-text-muted">
-                  Per IP · latest 5-min sample{% if not a.traffic.fresh %} <span class="text-text-dim">(stale: {{ a.traffic.last_sample.strftime('%H:%M UTC') }})</span>{% endif %}</div>
+                  Per IP · latest 5-min sample{% if not a.traffic.fresh %} <span class="text-text-dim">(stale: {{ ts(a.traffic.last_sample, "hm", show_zone=true) }})</span>{% endif %}</div>
                 <table class="ovs-tbl nm-dense nm-detail-tbl">
                   <thead><tr><th>IP</th><th>In pps</th><th>In Mbps</th><th>Out pps</th><th>Out Mbps</th><th title="Highest 10 s rate in the selected range">Peak 10 s</th></tr></thead>
                   <tbody>
@@ -298,13 +356,13 @@
       <p class="ovs-card__sub">Spoofed UDP floods forge source IPs; treat these as leads, not attribution.</p>
     </div>
     <table class="ovs-tbl">
-      <thead><tr><th>Source IP</th><th>Events</th><th>Last seen</th></tr></thead>
+      <thead><tr><th>Source IP</th><th>Events</th><th>Last seen (<span class="ovs-tz-label">UTC</span>)</th></tr></thead>
       <tbody>
         {% for s in netsec.top_sources %}
         <tr>
           <td class="font-mono text-text-main">{{ s.ip }}</td>
           <td class="font-mono text-text-main">{{ s.count }}</td>
-          <td class="font-mono text-text-muted">{{ s.last.strftime("%Y-%m-%d %H:%M") if s.last else "—" }}</td>
+          <td class="font-mono text-text-muted">{% if s.last %}{{ ts(s.last, "ymd-hm") }}{% else %}—{% endif %}</td>
         </tr>
         {% else %}
         <tr><td colspan="3" class="text-center py-6 text-text-dim">No source IPs in this range.</td></tr>
@@ -346,17 +404,18 @@
     <table class="ovs-tbl nm-dense">
       <thead>
         <tr>
-          <th>Time (UTC)</th><th>Node</th><th>Detector</th><th>Event</th><th>Source</th><th>Destination</th>
+          <th>Time (<span class="ovs-tz-label">UTC</span>)</th><th>Node</th><th>Detector</th><th>Event</th><th>Source</th><th>Destination</th>
           <th>Proto</th><th>Metric</th><th>Value / threshold</th><th>Action</th><th>Scenario</th>
         </tr>
       </thead>
       <tbody>
         {% for e in netsec.events %}
         <tr>
-          <td class="font-mono text-text-muted">{{ e.timestamp.strftime("%m-%d %H:%M:%S") }}</td>
+          <td class="font-mono text-text-muted">{{ ts(e.timestamp) }}</td>
           <td class="font-mono text-text-main">{{ e.node or "—" }}</td>
           <td class="font-mono text-text-muted">{{ e.detector }}</td>
-          <td class="font-mono {% if e.event_type == 'attack_start' %}text-severity-critical{% elif e.event_type == 'attack_end' %}text-ok{% else %}text-text-main{% endif %}">{{ e.event_type }}</td>
+          <td class="font-mono {% if e.event_type == 'attack_start' %}text-severity-critical{% elif e.event_type == 'attack_end' %}text-ok{% else %}text-text-main{% endif %}">
+            {% if e.event_type == 'attack_start' %}<a href="/network/attacks/{{ e.id }}" class="underline decoration-dotted underline-offset-2 hover:text-primary" title="Attack details">{{ e.event_type }}</a>{% else %}{{ e.event_type }}{% endif %}</td>
           <td class="font-mono text-text-main">{{ e.source_ip or "—" }}</td>
           <td class="font-mono text-text-muted">{{ e.dest_ip or "—" }}{% if e.dest_port is not none %}:{{ e.dest_port }}{% endif %}</td>
           <td class="font-mono text-text-muted">{{ e.protocol or "—" }}</td>
@@ -387,173 +446,19 @@
 {% set by_ip = netsec.node and traffic.ip_series %}
 {% set chart_series = traffic.ip_series if by_ip else traffic.series %}
 {% if chart_series %}
-<script type="application/json" id="tr-data">{{ {"hours": netsec.hours, "bucket": traffic.bucket_seconds, "series": chart_series}|tojson }}</script>
+<script type="application/json" id="tr-data">{{ {"start": chart_start, "end": chart_end, "bucket": traffic.bucket_seconds, "series": chart_series, "attacks": chart_attacks}|tojson }}</script>
+<script src="/static/js/traffic-chart.js?v=2.14.0"></script>
 <script>
-  // Inbound traffic chart: one line per node, one measure at a time (pps or
-  // Mbps, never two y-axes). Colours come from the legend swatches, which use
-  // the series-N design tokens, so no colour values live in this script.
-  (function () {
-    var root = document.getElementById("tr-chart");
-    var data = JSON.parse(document.getElementById("tr-data").textContent);
-    var measure = "pps";
-    var NS = "http://www.w3.org/2000/svg";
-    var swatches = document.querySelectorAll("#tr-legend > span > span");
-    var series = data.series.map(function (s, i) {
-      return {
-        node: s.node,
-        swatch: swatches[i],
-        points: s.points.map(function (p) {
-          return { t: Date.parse(p.t), pps: p.pps, mbps: p.mbps, out_pps: p.out_pps, out_mbps: p.out_mbps };
-        }),
-      };
-    });
-    // Tailwind's CDN builds the token classes after this script runs, so read
-    // the swatch colours at each render, not once.
-    function colorOf(s) { return s.swatch ? getComputedStyle(s.swatch).backgroundColor : "currentColor"; }
-    var end = Date.now(), start = end - data.hours * 3600e3;
-    var gap = Math.max(data.bucket * 2.5, 900) * 1000;  // don't draw across missing samples
-
-    function el(tag, attrs, parent) {
-      var n = document.createElementNS(NS, tag);
-      for (var k in attrs) n.setAttribute(k, attrs[k]);
-      if (parent) parent.appendChild(n);
-      return n;
-    }
-    function niceStep(v) {  // 1, 2, 2.5 or 5 x 10^n, so the 4 gridlines get round labels
-      if (!(v > 0)) return 1;
-      var p = Math.pow(10, Math.floor(Math.log10(v))), f = v / p;
-      return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p;
-    }
-    function trim(v) { return String(parseFloat(v.toFixed(2))); }  // 1.25, 2.5, 5 - no trailing zeros
-    function fmt(v) {
-      if (measure.indexOf("mbps") >= 0) return trim(v);
-      return v >= 1e6 ? trim(v / 1e6) + "M" : v >= 1e3 ? trim(v / 1e3) + "k" : trim(v);
-    }
-    function fmtTime(t, withDate) {
-      var d = new Date(t), hh = ("0" + d.getHours()).slice(-2), mm = ("0" + d.getMinutes()).slice(-2);
-      return withDate ? (d.getMonth() + 1) + "/" + d.getDate() + " " + hh + ":" + mm : hh + ":" + mm;
-    }
-
-    function render() {
-      series.forEach(function (s) { s.color = colorOf(s); });
-      root.innerHTML = "";
-      var W = root.clientWidth, H = root.clientHeight, m = { l: 48, r: 8, t: 22, b: 22 };
-      var iw = W - m.l - m.r, ih = H - m.t - m.b;
-      var svg = el("svg", { viewBox: "0 0 " + W + " " + H, role: "img" }, root);
-      var maxV = 0;
-      series.forEach(function (s) { s.points.forEach(function (p) { if (p[measure] != null) maxV = Math.max(maxV, p[measure]); }); });
-      var yMax = 4 * niceStep(maxV * 1.05 / 4);
-      var x = function (t) { return m.l + (t - start) / (end - start) * iw; };
-      var y = function (v) { return m.t + ih - v / yMax * ih; };
-
-      for (var i = 0; i <= 4; i++) {
-        var v = yMax * i / 4, yy = y(v);
-        el("line", { x1: m.l, x2: m.l + iw, y1: yy, y2: yy, class: "stroke-line", "stroke-width": 1 }, svg);
-        var lab = el("text", { x: m.l - 8, y: yy + 3, "text-anchor": "end", class: "fill-text-dim", "font-size": 10, "font-family": "IBM Plex Mono, monospace" }, svg);
-        lab.textContent = fmt(v);
-      }
-      var unit = el("text", { x: 0, y: 10, "text-anchor": "start", class: "fill-text-dim", "font-size": 10, "font-family": "IBM Plex Mono, monospace" }, svg);
-      unit.textContent = (measure.indexOf("out") === 0 ? "out " : "in ") + (measure.indexOf("mbps") >= 0 ? "Mbps" : "pps");
-      var withDate = data.hours > 24;
-      for (var j = 0; j <= 5; j++) {
-        var t = start + (end - start) * j / 5;
-        var tl = el("text", { x: x(t), y: H - 6, "text-anchor": j === 0 ? "start" : j === 5 ? "end" : "middle", class: "fill-text-dim", "font-size": 10, "font-family": "IBM Plex Mono, monospace" }, svg);
-        tl.textContent = fmtTime(t, withDate);
-      }
-
-      series.forEach(function (s) {
-        var d = "", prev = null;
-        s.points.forEach(function (p) {
-          if (p.t < start) return;
-          if (p[measure] == null) { prev = null; return; }   // older sampler: no outbound
-          d += (prev === null || p.t - prev > gap ? "M" : "L") + x(p.t).toFixed(1) + "," + y(p[measure]).toFixed(1);
-          prev = p.t;
-        });
-        el("path", { d: d, fill: "none", stroke: s.color, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }, svg);
-        if (s.points.length === 1) {
-          var p0 = s.points[0];
-          el("circle", { cx: x(p0.t), cy: y(p0[measure]), r: 4, fill: s.color }, svg);
-        }
-      });
-
-      // Hover: crosshair + tooltip with every node's value at that time.
-      var cross = el("line", { y1: m.t, y2: m.t + ih, class: "stroke-line-strong", "stroke-width": 1, visibility: "hidden" }, svg);
-      var dots = series.map(function (s) { return el("circle", { r: 4, fill: s.color, class: "stroke-card-dark", "stroke-width": 2, visibility: "hidden" }, svg); });
-      var tip = document.createElement("div");
-      tip.className = "tr-tip bg-elev border border-line-strong text-text-main font-mono";
-      tip.style.display = "none";
-      root.appendChild(tip);
-      var hit = el("rect", { x: m.l, y: m.t, width: iw, height: ih, fill: "transparent" }, svg);
-
-      function nearest(s, t) {
-        var best = null;
-        s.points.forEach(function (p) {
-          if (p[measure] == null) return;
-          if (!best || Math.abs(p.t - t) < Math.abs(best.t - t)) best = p;
-        });
-        return best && Math.abs(best.t - t) <= gap / 2 ? best : null;
-      }
-      hit.addEventListener("mousemove", function (ev) {
-        var r = svg.getBoundingClientRect(), px = (ev.clientX - r.left) * (W / r.width);
-        var t = start + (px - m.l) / iw * (end - start);
-        var rows = [], anchor = null;
-        series.forEach(function (s, i) {
-          var p = nearest(s, t);
-          if (!p) { dots[i].setAttribute("visibility", "hidden"); return; }
-          anchor = anchor || p.t;
-          dots[i].setAttribute("cx", x(p.t)); dots[i].setAttribute("cy", y(p[measure]));
-          dots[i].setAttribute("visibility", "visible");
-          rows.push({ s: s, p: p });
-        });
-        if (!rows.length) { cross.setAttribute("visibility", "hidden"); tip.style.display = "none"; return; }
-        cross.setAttribute("x1", x(anchor)); cross.setAttribute("x2", x(anchor));
-        cross.setAttribute("visibility", "visible");
-        tip.textContent = "";
-        var head = document.createElement("div");
-        head.className = "text-text-dim";
-        head.textContent = fmtTime(anchor, true);
-        tip.appendChild(head);
-        rows.sort(function (a, b) { return (b.p[measure] || 0) - (a.p[measure] || 0); }).forEach(function (row) {
-          var line = document.createElement("div");
-          line.style.display = "flex"; line.style.gap = "8px"; line.style.alignItems = "center";
-          var sw = document.createElement("span");
-          sw.style.cssText = "display:inline-block;width:10px;height:2px;border-radius:2px;background:" + row.s.color;
-          var name = document.createElement("span"); name.textContent = row.s.node; name.style.flex = "1";
-          var val = document.createElement("span");
-          var mb = function (v) { return v.toFixed(v >= 10 ? 1 : 2); };
-          val.textContent = "in " + row.p.pps.toLocaleString(undefined, { maximumFractionDigits: 0 }) + " pps · " +
-                            mb(row.p.mbps) + " Mbps" +
-                            (row.p.out_mbps != null ? "  ·  out " + row.p.out_pps.toLocaleString(undefined, { maximumFractionDigits: 0 }) +
-                             " pps · " + mb(row.p.out_mbps) + " Mbps" : "");
-          line.appendChild(sw); line.appendChild(name); line.appendChild(val);
-          tip.appendChild(line);
-        });
-        var left = x(anchor) / W * root.clientWidth;
-        tip.style.display = "block";
-        tip.style.top = (m.t + ih / 2) + "px";
-        // Flip to the left of the crosshair when the tooltip would overflow (measured, since in+out rows vary in width).
-        if (left + tip.offsetWidth + 12 > root.clientWidth) { tip.style.left = ""; tip.style.right = (root.clientWidth - left + 12) + "px"; tip.style.transform = "translate(0,-50%)"; }
-        else { tip.style.right = ""; tip.style.left = left + "px"; tip.style.transform = ""; }
-      });
-      hit.addEventListener("mouseleave", function () {
-        cross.setAttribute("visibility", "hidden"); tip.style.display = "none";
-        dots.forEach(function (d) { d.setAttribute("visibility", "hidden"); });
-      });
-    }
-
-    document.querySelectorAll(".tr-measure").forEach(function (b) {
-      b.addEventListener("click", function () {
-        measure = b.dataset.measure;
-        document.querySelectorAll(".tr-measure").forEach(function (o) {
-          o.setAttribute("aria-pressed", o === b ? "true" : "false");
-        });
-        render();
-      });
-    });
-    window.addEventListener("resize", render);
-    window.addEventListener("load", render);
-    render();
-  })();
+  OVSTrafficChart.mount({
+    root: document.getElementById("tr-chart"),
+    data: JSON.parse(document.getElementById("tr-data").textContent),
+    keys: Array.prototype.slice.call(document.querySelectorAll("#tr-legend .tr-key")),
+    attackSwatch: document.querySelector("#tr-attack-key .tr-swatch"),
+    measureButtons: Array.prototype.slice.call(document.querySelectorAll(".tr-measure")),
+    resetZoom: document.getElementById("tr-reset"),
+    zoomLabel: document.getElementById("tr-zoom-label"),
+    hint: document.getElementById("tr-hint"),
+  });
 </script>
 {% endif %}
 <script>

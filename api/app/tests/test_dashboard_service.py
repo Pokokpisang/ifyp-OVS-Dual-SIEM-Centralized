@@ -275,7 +275,8 @@ def test_router_handlers_pass_service_context_through():
     assert set(captured["agents_history.html"].keys()) == {
         "request", "agents", "page", "total_count", "total_pages", "q", "lifecycle_filter"}
     assert set(captured["network_investigation.html"].keys()) == {
-        "request", "agent_rows", "total_agents", "online_agents", "netsec", "traffic"}
+        "request", "agent_rows", "total_agents", "online_agents", "netsec", "traffic",
+        "attacks", "chart_attacks", "chart_start", "chart_end"}
     assert set(captured["soar_history.html"].keys()) == {
         "request", "records", "filters", "summary", "filter_options"}
     s.close()
