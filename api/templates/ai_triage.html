@@ -39,29 +39,29 @@
     </div>
 
     <!-- Filters -->
-    <div class="rounded-xl bg-slate-100 dark:bg-card-dark border border-slate-200 dark:border-primary/5 p-3 flex flex-wrap items-center gap-3">
+    <div class="ovs-card p-3 flex flex-wrap items-center gap-3">
         <label class="flex items-center gap-2">
-            <span class="text-[10px] font-mono font-bold text-slate-500 uppercase tracking-widest">Status</span>
-            <select id="f-status" class="bg-white dark:bg-background-dark border border-slate-200 dark:border-slate-700/60 rounded-lg px-2 py-1.5 text-xs">
+            <span class="text-xs font-medium text-text-dim">Status</span>
+            <select id="f-status" class="ovs-input">
                 <option value="">All</option>
             </select>
         </label>
         <label class="flex items-center gap-2">
-            <span class="text-[10px] font-mono font-bold text-slate-500 uppercase tracking-widest">Priority</span>
-            <select id="f-priority" class="bg-white dark:bg-background-dark border border-slate-200 dark:border-slate-700/60 rounded-lg px-2 py-1.5 text-xs">
+            <span class="text-xs font-medium text-text-dim">Priority</span>
+            <select id="f-priority" class="ovs-input">
                 <option value="">All</option>
                 <option>P1</option><option>P2</option><option>P3</option><option>P4</option>
             </select>
         </label>
         <div class="flex-1"></div>
-        <button id="btn-refresh" class="px-3 py-1.5 rounded-lg text-xs font-bold border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-primary hover:text-primary transition-colors">Refresh</button>
+        <button id="btn-refresh" class="ovs-btn ovs-btn--sm">Refresh</button>
     </div>
 
     <!-- Results table -->
-    <div class="rounded-xl bg-slate-100 dark:bg-card-dark border border-slate-200 dark:border-primary/5 overflow-hidden">
+    <div class="ovs-card overflow-hidden">
         <div class="overflow-x-auto">
             <table class="w-full min-w-[860px] text-left">
-                <thead class="bg-slate-200/60 dark:bg-background-dark/60">
+                <thead class="ovs-thead">
                     <tr class="text-[10px] font-mono font-bold text-slate-500 uppercase tracking-widest">
                         <th class="px-4 py-2.5 w-40">Time</th>
                         <th class="px-4 py-2.5">Alert</th>

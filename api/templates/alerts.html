@@ -5,7 +5,7 @@
 {% block page_title %}Alerts{% endblock %}
 
 {% block header_actions %}
-<button onclick="markAllRead()" class="px-3 py-1.5 rounded-lg text-[11px] font-bold border border-slate-300 dark:border-line text-slate-600 dark:text-text-muted hover:border-primary hover:text-primary transition-colors">Mark all read</button>
+<button onclick="markAllRead()" class="ovs-btn ovs-btn--sm dark:text-text-muted">Mark all read</button>
 {% endblock %}
 
 {% block main_content %}
@@ -17,24 +17,24 @@
     </div>
 
     <!-- KPI row — one surface card split into tinted cells (design .kpi-row) -->
-    <div class="rounded-lg bg-white dark:bg-card-dark border border-slate-200 dark:border-line grid grid-cols-2 md:grid-cols-4 divide-x divide-y md:divide-y-0 divide-slate-200 dark:divide-line">
+    <div class="ovs-card grid grid-cols-2 md:grid-cols-4 divide-x divide-y md:divide-y-0 divide-slate-200 dark:divide-line">
         <div class="px-4 py-3 flex flex-col gap-0.5">
-            <span class="text-[11px] font-mono font-medium text-slate-500 dark:text-text-dim uppercase tracking-[0.12em]">Total alerts</span>
+            <span class="text-xs font-medium text-text-dim">Total alerts</span>
             <span class="text-[21px] font-semibold tabular-nums text-primary" id="kpi-total">—</span>
             <span class="text-[10px] text-slate-400 dark:text-text-dim">all time</span>
         </div>
         <div class="px-4 py-3 flex flex-col gap-0.5">
-            <span class="text-[11px] font-mono font-medium text-slate-500 dark:text-text-dim uppercase tracking-[0.12em]">Unread</span>
+            <span class="text-xs font-medium text-text-dim">Unread</span>
             <span class="text-[21px] font-semibold tabular-nums text-accent" id="kpi-unread">—</span>
             <span class="text-[10px] text-slate-400 dark:text-text-dim">awaiting review</span>
         </div>
         <div class="px-4 py-3 flex flex-col gap-0.5">
-            <span class="text-[11px] font-mono font-medium text-slate-500 dark:text-text-dim uppercase tracking-[0.12em]">High severity</span>
+            <span class="text-xs font-medium text-text-dim">High severity</span>
             <span class="text-[21px] font-semibold tabular-nums text-severity-critical" id="kpi-high">—</span>
             <span class="text-[10px] text-slate-400 dark:text-text-dim" id="kpi-high-sub">critical &amp; high</span>
         </div>
         <div class="px-4 py-3 flex flex-col gap-0.5">
-            <span class="text-[11px] font-mono font-medium text-slate-500 dark:text-text-dim uppercase tracking-[0.12em]">MITRE detections</span>
+            <span class="text-xs font-medium text-text-dim">MITRE detections</span>
             <span class="text-[21px] font-semibold tabular-nums text-violet-400" id="kpi-mitre">—</span>
             <span class="text-[10px] text-slate-400 dark:text-text-dim">ATT&amp;CK-mapped</span>
         </div>
@@ -44,8 +44,8 @@
     <form class="rounded-lg bg-white dark:bg-elev border border-slate-200 dark:border-line px-3 py-2.5 flex flex-wrap items-center gap-3"
           method="get" action="/alerts">
         <label class="flex items-center gap-2">
-            <span class="text-[11px] font-mono font-medium text-slate-500 dark:text-text-dim uppercase tracking-[0.12em]">Severity</span>
-            <select name="severity" class="bg-slate-50 dark:bg-background-dark border border-slate-200 dark:border-line rounded-md px-2 py-1.5 text-xs focus:ring-1 focus:ring-primary focus:border-primary">
+            <span class="text-xs font-medium text-text-dim">Severity</span>
+            <select name="severity" class="ovs-input">
                 <option value="">All</option>
                 {% for s in severities %}
                 <option value="{{ s }}" {% if s == current_severity %}selected{% endif %}>{{ s }}</option>
@@ -53,8 +53,8 @@
             </select>
         </label>
         <label class="flex items-center gap-2">
-            <span class="text-[11px] font-mono font-medium text-slate-500 dark:text-text-dim uppercase tracking-[0.12em]">Source</span>
-            <select name="source" class="bg-slate-50 dark:bg-background-dark border border-slate-200 dark:border-line rounded-md px-2 py-1.5 text-xs focus:ring-1 focus:ring-primary focus:border-primary max-w-[180px]">
+            <span class="text-xs font-medium text-text-dim">Source</span>
+            <select name="source" class="ovs-input max-w-[180px]">
                 <option value="">All</option>
                 {% for s in sources %}
                 <option value="{{ s }}" {% if s == current_source %}selected{% endif %}>{{ s }}</option>
@@ -62,23 +62,23 @@
             </select>
         </label>
         <label class="flex items-center gap-2">
-            <span class="text-[11px] font-mono font-medium text-slate-500 dark:text-text-dim uppercase tracking-[0.12em]">Status</span>
-            <select name="read_status" class="bg-slate-50 dark:bg-background-dark border border-slate-200 dark:border-line rounded-md px-2 py-1.5 text-xs focus:ring-1 focus:ring-primary focus:border-primary">
+            <span class="text-xs font-medium text-text-dim">Status</span>
+            <select name="read_status" class="ovs-input">
                 <option value="all" {% if current_read_status == "all" %}selected{% endif %}>All</option>
                 <option value="unread" {% if current_read_status == "unread" %}selected{% endif %}>Unread</option>
                 <option value="read" {% if current_read_status == "read" %}selected{% endif %}>Read</option>
             </select>
         </label>
         <div class="flex-1"></div>
-        <a href="/alerts" class="px-3 py-1.5 rounded-md text-xs font-bold border border-slate-300 dark:border-line text-slate-600 dark:text-text-muted hover:border-primary hover:text-primary transition-colors">Reset</a>
-        <button type="submit" class="px-3.5 py-1.5 rounded-md text-xs font-bold bg-primary text-white hover:bg-primary/90 transition-all">Apply filters</button>
+        <a href="/alerts" class="ovs-btn ovs-btn--sm dark:text-text-muted">Reset</a>
+        <button type="submit" class="ovs-btn ovs-btn--primary ovs-btn--sm">Apply filters</button>
     </form>
 
     <!-- Table card -->
-    <div class="rounded-lg bg-white dark:bg-card-dark border border-slate-200 dark:border-line overflow-hidden">
+    <div class="ovs-card overflow-hidden">
         <div class="overflow-x-auto">
             <table class="w-full min-w-[960px] text-left">
-                <thead class="bg-slate-100 dark:bg-elev sticky top-0">
+                <thead class="ovs-thead">
                     <tr class="text-[10.5px] font-mono font-medium text-slate-500 dark:text-text-dim uppercase tracking-[0.12em]">
                         <th class="px-4 py-2.5 w-40">Time</th>
                         <th class="px-4 py-2.5 w-24">Severity</th>
@@ -151,7 +151,7 @@
                                 <span class="material-symbols-outlined text-[40px] text-slate-300 dark:text-line-strong">search_off</span>
                                 <p class="text-sm font-bold">No matching alerts</p>
                                 <p class="text-xs text-slate-500 dark:text-text-dim">No records match the current filters.</p>
-                                <a href="/alerts" class="mt-1 px-3 py-1.5 rounded-md text-xs font-bold border border-slate-300 dark:border-line text-slate-600 dark:text-text-muted hover:border-primary hover:text-primary transition-colors">Clear filters</a>
+                                <a href="/alerts" class="ovs-btn ovs-btn--sm mt-1 dark:text-text-muted">Clear filters</a>
                             </div>
                         </td>
                     </tr>
@@ -166,13 +166,13 @@
             <div class="flex items-center gap-1">
                 {% set qs = 'severity=' ~ current_severity ~ '&source=' ~ current_source ~ '&read_status=' ~ current_read_status %}
                 {% if page > 1 %}
-                <a href="/alerts?page={{ page - 1 }}&{{ qs }}" class="px-2.5 py-1 rounded text-[11px] font-bold border border-slate-300 dark:border-line text-slate-600 dark:text-text-muted hover:border-primary hover:text-primary transition-colors">Prev</a>
+                <a href="/alerts?page={{ page - 1 }}&{{ qs }}" class="ovs-btn ovs-btn--sm dark:text-text-muted">Prev</a>
                 {% else %}
                 <span class="px-2.5 py-1 rounded text-[11px] font-bold border border-slate-200 dark:border-line/50 text-slate-300 dark:text-text-dim/50">Prev</span>
                 {% endif %}
                 <span class="px-2.5 py-1 rounded text-[11px] font-bold bg-primary text-white border border-primary">{{ page }}</span>
                 {% if page < total_pages %}
-                <a href="/alerts?page={{ page + 1 }}&{{ qs }}" class="px-2.5 py-1 rounded text-[11px] font-bold border border-slate-300 dark:border-line text-slate-600 dark:text-text-muted hover:border-primary hover:text-primary transition-colors">Next</a>
+                <a href="/alerts?page={{ page + 1 }}&{{ qs }}" class="ovs-btn ovs-btn--sm dark:text-text-muted">Next</a>
                 {% else %}
                 <span class="px-2.5 py-1 rounded text-[11px] font-bold border border-slate-200 dark:border-line/50 text-slate-300 dark:text-text-dim/50">Next</span>
                 {% endif %}

@@ -5,7 +5,7 @@
 {% block page_title %}Overview{% endblock %}
 
 {% block header_actions %}
-<select id="hostSelect" class="bg-slate-100 dark:bg-card-dark border border-slate-200 dark:border-line rounded-md px-2 py-1.5 text-xs focus:ring-1 focus:ring-primary text-slate-700 dark:text-text-muted">
+<select id="hostSelect" class="ovs-input text-xs min-w-[140px]">
     <option value="">All hosts</option>
     {% for host in hosts %}
     <option value="{{ host }}">{{ host }}</option>
@@ -37,34 +37,34 @@
     {% endif %}
 
     <!-- Host metrics KPI row -->
-    <div class="rounded-lg bg-white dark:bg-card-dark border border-slate-200 dark:border-line grid grid-cols-2 md:grid-cols-4 divide-x divide-y md:divide-y-0 divide-slate-200 dark:divide-line">
+    <div class="ovs-card grid grid-cols-2 md:grid-cols-4 divide-x divide-y md:divide-y-0 divide-slate-200 dark:divide-line">
         <div class="px-4 py-3 flex flex-col gap-0.5">
-            <span class="text-[11px] font-mono font-medium text-slate-500 dark:text-text-dim uppercase tracking-[0.12em]">CPU usage</span>
+            <span class="text-xs font-medium text-text-dim">CPU usage</span>
             <span class="text-[21px] font-semibold tabular-nums" id="kpi-cpu">-</span>
             <span class="text-[10px] text-slate-400 dark:text-text-dim">latest sample</span>
         </div>
         <div class="px-4 py-3 flex flex-col gap-0.5">
-            <span class="text-[11px] font-mono font-medium text-slate-500 dark:text-text-dim uppercase tracking-[0.12em]">RAM usage</span>
+            <span class="text-xs font-medium text-text-dim">RAM usage</span>
             <span class="text-[21px] font-semibold tabular-nums text-severity-warning" id="kpi-ram">-</span>
             <span class="text-[10px] text-slate-400 dark:text-text-dim">latest sample</span>
         </div>
         <div class="px-4 py-3 flex flex-col gap-0.5">
-            <span class="text-[11px] font-mono font-medium text-slate-500 dark:text-text-dim uppercase tracking-[0.12em]">Net in</span>
+            <span class="text-xs font-medium text-text-dim">Net in</span>
             <span class="text-[21px] font-semibold tabular-nums" id="kpi-net-in">-</span>
             <span class="text-[10px] text-slate-400 dark:text-text-dim">bytes/interval</span>
         </div>
         <div class="px-4 py-3 flex flex-col gap-0.5">
-            <span class="text-[11px] font-mono font-medium text-slate-500 dark:text-text-dim uppercase tracking-[0.12em]">Net out</span>
+            <span class="text-xs font-medium text-text-dim">Net out</span>
             <span class="text-[21px] font-semibold tabular-nums" id="kpi-net-out">-</span>
             <span class="text-[10px] text-slate-400 dark:text-text-dim">bytes/interval</span>
         </div>
     </div>
 
     <!-- Threat KPI row -->
-    <div class="rounded-lg bg-white dark:bg-card-dark border border-slate-200 dark:border-line grid grid-cols-2 md:grid-cols-3 divide-x divide-y md:divide-y-0 divide-slate-200 dark:divide-line">
+    <div class="ovs-card grid grid-cols-2 md:grid-cols-3 divide-x divide-y md:divide-y-0 divide-slate-200 dark:divide-line">
         <div class="px-4 py-3 flex flex-col gap-0.5">
             <div class="flex items-center justify-between">
-                <span class="text-[11px] font-mono font-medium text-slate-500 dark:text-text-dim uppercase tracking-[0.12em]">MITRE detections</span>
+                <span class="text-xs font-medium text-text-dim">MITRE detections</span>
                 <button onclick="markAllRead()" class="px-1.5 py-0.5 rounded font-mono text-[9px] font-bold text-severity-critical border border-severity-critical/30 hover:bg-severity-critical hover:text-white transition-all">MARK READ</button>
             </div>
             <span class="text-[21px] font-semibold tabular-nums text-severity-critical" id="kpi-mitre">-</span>
@@ -72,14 +72,14 @@
         </div>
         <div class="px-4 py-3 flex flex-col gap-0.5">
             <div class="flex items-center justify-between">
-                <span class="text-[11px] font-mono font-medium text-slate-500 dark:text-text-dim uppercase tracking-[0.12em]">High severity</span>
+                <span class="text-xs font-medium text-text-dim">High severity</span>
                 <button onclick="markAllRead()" class="px-1.5 py-0.5 rounded font-mono text-[9px] font-bold text-severity-warning border border-severity-warning/30 hover:bg-severity-warning hover:text-white transition-all">MARK READ</button>
             </div>
             <span class="text-[21px] font-semibold tabular-nums text-severity-warning" id="kpi-high-severity">-</span>
             <span class="text-[10px] text-slate-400 dark:text-text-dim">critical &amp; high events</span>
         </div>
         <div class="px-4 py-3 flex flex-col gap-0.5">
-            <span class="text-[11px] font-mono font-medium text-slate-500 dark:text-text-dim uppercase tracking-[0.12em]">Active coverage</span>
+            <span class="text-xs font-medium text-text-dim">Active coverage</span>
             <span class="text-[21px] font-semibold tabular-nums text-violet-400">{{ active_rule_count }}</span>
             {% if request.state.user and request.state.user.role == 'admin' %}
             <a href="/detection/rules" class="text-[10px] font-bold text-violet-400 hover:underline">MITRE ATT&amp;CK-mapped rules →</a>
@@ -93,20 +93,20 @@
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-3">
         <!-- Charts -->
         <div class="lg:col-span-2 space-y-3">
-             <div class="p-4 rounded-lg bg-white dark:bg-card-dark border border-slate-200 dark:border-line flex flex-col">
+             <div class="ovs-card p-4 flex flex-col">
                 <div class="flex items-center justify-between mb-4">
                     <h3 class="text-sm font-bold">CPU &amp; RAM usage</h3>
-                    <span class="text-[10px] font-mono text-slate-500 dark:text-text-dim uppercase tracking-[0.12em]">Live · 5s</span>
+                    <span class="text-xs font-medium text-text-dim">Live · 5s</span>
                 </div>
                 <div class="relative w-full h-64">
                     <canvas id="cpuChart"></canvas>
                 </div>
             </div>
 
-            <div class="p-4 rounded-lg bg-white dark:bg-card-dark border border-slate-200 dark:border-line flex flex-col">
+            <div class="ovs-card p-4 flex flex-col">
                 <div class="flex items-center justify-between mb-4">
                     <h3 class="text-sm font-bold">Network traffic</h3>
-                    <span class="text-[10px] font-mono text-slate-500 dark:text-text-dim uppercase tracking-[0.12em]">Live · 5s</span>
+                    <span class="text-xs font-medium text-text-dim">Live · 5s</span>
                 </div>
                 <div class="relative w-full h-64">
                     <canvas id="netChart"></canvas>
@@ -115,7 +115,7 @@
         </div>
 
         <!-- Threat feed -->
-        <div class="lg:col-span-1 rounded-lg bg-white dark:bg-card-dark border border-slate-200 dark:border-line flex flex-col h-full max-h-[800px] overflow-hidden">
+        <div class="ovs-card lg:col-span-1 flex flex-col h-full max-h-[800px] overflow-hidden">
             <div class="flex items-center justify-between px-4 py-3 border-b border-slate-200 dark:border-line">
                 <div class="flex items-center gap-2">
                     <span class="material-symbols-outlined text-violet-400 text-[16px]">gpp_bad</span>

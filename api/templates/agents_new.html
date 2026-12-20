@@ -75,7 +75,7 @@
     <!-- ================================================================= -->
     {% if created_agent and install_command %}
     <div id="success-section"
-         class="bg-white dark:bg-card-dark rounded-lg border border-green-500/30 shadow-sm overflow-hidden">
+         class="ovs-card border-green-500/30 overflow-hidden">
       <!-- Header -->
       <div class="flex items-center gap-3 px-6 py-4 border-b border-green-500/20 bg-green-500/5">
         <div class="p-2 rounded-lg bg-green-500/10 text-green-500">
@@ -113,7 +113,7 @@
         <!-- Action buttons -->
         <div class="flex flex-col sm:flex-row gap-3">
           <button onclick="copyCommand()"
-                  class="flex-1 bg-primary hover:bg-primary/90 text-white py-2.5 px-4 rounded-lg font-bold text-sm flex items-center justify-center gap-2 transition-colors shadow-lg shadow-primary/20">
+                  class="ovs-btn ovs-btn--primary ovs-btn--sm flex-1 flex items-center justify-center gap-2 shadow-primary/20">
             <span class="material-symbols-outlined text-base">content_copy</span>
             Copy Command
           </button>
@@ -147,7 +147,7 @@
         <!-- ============================================================= -->
         <!-- Agent Information                                             -->
         <!-- ============================================================= -->
-        <section class="bg-white dark:bg-card-dark p-6 rounded-lg border border-primary/5 shadow-sm flex flex-col gap-4">
+        <section class="ovs-card p-6 flex flex-col gap-4">
           <div class="flex items-center gap-2 mb-1">
             <span class="p-1.5 rounded-lg bg-primary/10 text-primary">
               <span class="material-symbols-outlined text-[18px]">badge</span>
@@ -157,22 +157,22 @@
 
           <div class="space-y-4">
             <div>
-              <label for="agent_name" class="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">
+              <label for="agent_name" class="text-xs font-medium text-text-dim block mb-1">
                 Agent Name <span class="text-primary">*</span>
               </label>
               <input id="agent_name" name="agent_name" type="text" required
                      placeholder="e.g. prod-web-01"
                      value=""
-                     class="w-full bg-slate-50 dark:bg-background-dark border border-slate-200 dark:border-line rounded-lg px-4 py-2.5 text-sm focus:ring-2 focus:ring-primary focus:border-transparent transition-all" />
+                     class="ovs-input w-full" />
             </div>
 
             <div>
-              <label for="group" class="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">
+              <label for="group" class="text-xs font-medium text-text-dim block mb-1">
                 Agent Group
               </label>
               <div class="relative">
                 <select id="group" name="group"
-                        class="w-full appearance-none bg-slate-50 dark:bg-background-dark border border-slate-200 dark:border-line rounded-lg px-4 py-2.5 pr-10 text-sm focus:ring-2 focus:ring-primary focus:border-transparent transition-all">
+                        class="ovs-input w-full appearance-none pr-10">
                   <option value="Default Group">Default Group</option>
                   <option value="Production Servers">Production Servers</option>
                   <option value="Staging">Staging</option>
@@ -183,12 +183,12 @@
             </div>
 
             <div>
-              <label for="tags" class="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">
+              <label for="tags" class="text-xs font-medium text-text-dim block mb-1">
                 Tags
               </label>
               <input id="tags" name="tags" type="text"
                      placeholder="web, production, nginx (comma-separated)"
-                     class="w-full bg-slate-50 dark:bg-background-dark border border-slate-200 dark:border-line rounded-lg px-4 py-2.5 text-sm focus:ring-2 focus:ring-primary focus:border-transparent transition-all" />
+                     class="ovs-input w-full" />
             </div>
           </div>
         </section>
@@ -196,7 +196,7 @@
         <!-- ============================================================= -->
         <!-- Target Server                                                 -->
         <!-- ============================================================= -->
-        <section class="bg-white dark:bg-card-dark p-6 rounded-lg border border-primary/5 shadow-sm flex flex-col gap-4">
+        <section class="ovs-card p-6 flex flex-col gap-4">
           <div class="flex items-center gap-2 mb-1">
             <span class="p-1.5 rounded-lg bg-primary/10 text-primary">
               <span class="material-symbols-outlined text-[18px]">dns</span>
@@ -207,7 +207,7 @@
           <div class="space-y-4">
             <!-- OS (locked to Linux) -->
             <div>
-              <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">
+              <label class="text-xs font-medium text-text-dim block mb-1">
                 Operating System
               </label>
               <div class="flex items-center gap-2 bg-slate-100 dark:bg-background-dark border border-slate-200 dark:border-line rounded-lg px-4 py-2.5 opacity-70 cursor-not-allowed">
@@ -218,12 +218,12 @@
             </div>
 
             <div>
-              <label for="distribution" class="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">
+              <label for="distribution" class="text-xs font-medium text-text-dim block mb-1">
                 Distribution
               </label>
               <div class="relative">
                 <select id="distribution" name="distribution"
-                        class="w-full appearance-none bg-slate-50 dark:bg-background-dark border border-slate-200 dark:border-line rounded-lg px-4 py-2.5 pr-10 text-sm focus:ring-2 focus:ring-primary focus:border-transparent transition-all">
+                        class="ovs-input w-full appearance-none pr-10">
                   <option value="Ubuntu">Ubuntu</option>
                   <option value="Debian">Debian</option>
                   <option value="Rocky Linux">Rocky Linux</option>
@@ -235,12 +235,12 @@
             </div>
 
             <div>
-              <label for="architecture" class="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">
+              <label for="architecture" class="text-xs font-medium text-text-dim block mb-1">
                 Architecture
               </label>
               <div class="relative">
                 <select id="architecture" name="architecture"
-                        class="w-full appearance-none bg-slate-50 dark:bg-background-dark border border-slate-200 dark:border-line rounded-lg px-4 py-2.5 pr-10 text-sm focus:ring-2 focus:ring-primary focus:border-transparent transition-all">
+                        class="ovs-input w-full appearance-none pr-10">
                   <option value="x86_64">x86_64 (AMD64)</option>
                   <option value="arm64">ARM64 (AArch64)</option>
                 </select>
@@ -253,7 +253,7 @@
         <!-- ============================================================= -->
         <!-- Connection Configuration (full width)                         -->
         <!-- ============================================================= -->
-        <section class="md:col-span-2 bg-white dark:bg-card-dark p-6 rounded-lg border border-primary/5 shadow-sm flex flex-col gap-4">
+        <section class="ovs-card md:col-span-2 p-6 flex flex-col gap-4">
           <div class="flex items-center gap-2 mb-1">
             <span class="p-1.5 rounded-lg bg-primary/10 text-primary">
               <span class="material-symbols-outlined text-[18px]">hub</span>
@@ -263,7 +263,7 @@
 
           <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div class="md:col-span-2">
-              <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">
+              <label class="text-xs font-medium text-text-dim block mb-1">
                 SIEM Server Address
               </label>
               <div class="flex items-center gap-2 bg-slate-100 dark:bg-background-dark border border-slate-200 dark:border-line rounded-lg px-4 py-2.5">
@@ -277,7 +277,7 @@
             </div>
 
             <div>
-              <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">
+              <label class="text-xs font-medium text-text-dim block mb-1">
                 API Port
               </label>
               <div class="flex items-center gap-2 bg-slate-100 dark:bg-background-dark border border-slate-200 dark:border-line rounded-lg px-4 py-2.5">
@@ -287,7 +287,7 @@
             </div>
 
             <div class="md:col-span-3">
-              <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">
+              <label class="text-xs font-medium text-text-dim block mb-1">
                 Registration Token
               </label>
               <div class="flex items-center gap-2 bg-slate-100 dark:bg-background-dark border border-slate-200 dark:border-line rounded-lg px-4 py-2.5">
@@ -301,7 +301,7 @@
         <!-- ============================================================= -->
         <!-- Optional Monitoring Features                                  -->
         <!-- ============================================================= -->
-        <section class="bg-white dark:bg-card-dark p-6 rounded-lg border border-primary/5 shadow-sm flex flex-col gap-4">
+        <section class="ovs-card p-6 flex flex-col gap-4">
           <div class="flex items-center gap-2 mb-1">
             <span class="p-1.5 rounded-lg bg-primary/10 text-primary">
               <span class="material-symbols-outlined text-[18px]">toggle_on</span>
@@ -386,7 +386,7 @@
         <!-- ============================================================= -->
         <!-- Quick Reference                                               -->
         <!-- ============================================================= -->
-        <section class="bg-white dark:bg-card-dark p-6 rounded-lg border border-primary/5 shadow-sm flex flex-col gap-3">
+        <section class="ovs-card p-6 flex flex-col gap-3">
           <div class="flex items-center gap-2 mb-1">
             <span class="p-1.5 rounded-lg bg-primary/10 text-primary">
               <span class="material-symbols-outlined text-[18px]">help_outline</span>
@@ -426,7 +426,7 @@
       <!-- ============================================================= -->
       <div class="mt-6 flex items-center justify-end gap-4 pb-8">
         <a href="/agents"
-           class="px-6 py-2.5 rounded-lg border border-slate-200 dark:border-line font-semibold text-sm hover:bg-slate-100 dark:hover:bg-card-dark transition-colors">
+           class="ovs-btn ovs-btn--sm">
           Cancel
         </a>
         <button type="submit" id="register-btn"

@@ -4,9 +4,9 @@
 {% block page_title %}Agents{% endblock %}
 
 {% block header_actions %}
-<a href="/agents/history" class="px-3 py-1.5 rounded-lg text-[11px] font-bold border border-slate-300 dark:border-line text-slate-600 dark:text-text-muted hover:border-primary hover:text-primary transition-colors">History</a>
+<a href="/agents/history" class="ovs-btn ovs-btn--sm dark:text-text-muted">History</a>
 {% if request.state.user and request.state.user.role == 'admin' %}
-<a href="/agents/deploy" class="inline-flex items-center gap-1.5 bg-primary hover:bg-primary/90 text-white px-3.5 py-1.5 rounded-lg font-bold text-xs transition-all">
+<a href="/agents/deploy" class="ovs-btn ovs-btn--primary ovs-btn--sm inline-flex items-center gap-1.5">
     <span class="material-symbols-outlined text-[15px]">add</span>Register agent
 </a>
 {% endif %}
@@ -21,24 +21,24 @@
     </div>
 
     <!-- KPI row (design .kpi-row) -->
-    <div class="rounded-lg bg-white dark:bg-card-dark border border-slate-200 dark:border-line grid grid-cols-2 md:grid-cols-4 divide-x divide-y md:divide-y-0 divide-slate-200 dark:divide-line">
+    <div class="ovs-card grid grid-cols-2 md:grid-cols-4 divide-x divide-y md:divide-y-0 divide-slate-200 dark:divide-line">
         <div class="px-4 py-3 flex flex-col gap-0.5">
-            <span class="text-[11px] font-mono font-medium text-slate-500 dark:text-text-dim uppercase tracking-[0.12em]">Total agents</span>
+            <span class="text-xs font-medium text-text-dim">Total agents</span>
             <span class="text-[21px] font-semibold tabular-nums text-primary">{{ summary.total }}</span>
             <span class="text-[10px] text-slate-400 dark:text-text-dim">managed endpoints</span>
         </div>
         <div class="px-4 py-3 flex flex-col gap-0.5">
-            <span class="text-[11px] font-mono font-medium text-slate-500 dark:text-text-dim uppercase tracking-[0.12em]">Online</span>
+            <span class="text-xs font-medium text-text-dim">Online</span>
             <span class="text-[21px] font-semibold tabular-nums text-ok">{{ summary.online }}</span>
             <span class="text-[10px] text-slate-400 dark:text-text-dim">reporting now</span>
         </div>
         <div class="px-4 py-3 flex flex-col gap-0.5">
-            <span class="text-[11px] font-mono font-medium text-slate-500 dark:text-text-dim uppercase tracking-[0.12em]">Offline</span>
+            <span class="text-xs font-medium text-text-dim">Offline</span>
             <span class="text-[21px] font-semibold tabular-nums {% if summary.offline %}text-severity-critical{% else %}text-slate-400 dark:text-text-dim{% endif %}">{{ summary.offline }}</span>
             <span class="text-[10px] text-slate-400 dark:text-text-dim">silent past threshold</span>
         </div>
         <div class="px-4 py-3 flex flex-col gap-0.5">
-            <span class="text-[11px] font-mono font-medium text-slate-500 dark:text-text-dim uppercase tracking-[0.12em]">High load</span>
+            <span class="text-xs font-medium text-text-dim">High load</span>
             <span class="text-[21px] font-semibold tabular-nums {% if summary.high_load %}text-severity-warning{% else %}text-slate-400 dark:text-text-dim{% endif %}">{{ summary.high_load }}</span>
             <span class="text-[10px] text-slate-400 dark:text-text-dim">CPU &gt; 85%</span>
         </div>
@@ -49,12 +49,12 @@
         <div class="relative w-72 max-w-full">
             <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-text-dim text-[18px]">search</span>
             <input name="q" value="{{ q }}" placeholder="Filter by hostname…"
-                class="w-full bg-slate-50 dark:bg-background-dark border border-slate-200 dark:border-line rounded-md pl-9 pr-3 py-1.5 text-xs focus:ring-1 focus:ring-primary focus:border-primary" type="text" />
+                class="ovs-input w-full pl-9 pr-3" type="text" />
         </div>
         <label class="flex items-center gap-2">
-            <span class="text-[11px] font-mono font-medium text-slate-500 dark:text-text-dim uppercase tracking-[0.12em]">Status</span>
+            <span class="text-xs font-medium text-text-dim">Status</span>
             <select name="status_filter" onchange="this.form.submit()"
-                class="bg-slate-50 dark:bg-background-dark border border-slate-200 dark:border-line rounded-md px-2 py-1.5 text-xs focus:ring-1 focus:ring-primary">
+                class="ovs-input">
                 <option value="All" {% if status_filter == 'All' %}selected{% endif %}>All</option>
                 <option value="ONLINE" {% if status_filter == 'ONLINE' %}selected{% endif %}>Online</option>
                 <option value="OFFLINE" {% if status_filter == 'OFFLINE' %}selected{% endif %}>Offline</option>
@@ -62,14 +62,14 @@
             </select>
         </label>
         <div class="flex-1"></div>
-        <button type="submit" class="px-3.5 py-1.5 rounded-md text-xs font-bold bg-primary text-white hover:bg-primary/90 transition-all">Apply</button>
+        <button type="submit" class="ovs-btn ovs-btn--primary ovs-btn--sm">Apply</button>
     </form>
 
     <!-- Table card -->
-    <div class="rounded-lg bg-white dark:bg-card-dark border border-slate-200 dark:border-line overflow-hidden">
+    <div class="ovs-card overflow-hidden">
         <div class="overflow-x-auto">
             <table class="w-full min-w-[880px] text-left">
-                <thead class="bg-slate-100 dark:bg-elev">
+                <thead class="ovs-thead">
                     <tr class="text-[10.5px] font-mono font-medium text-slate-500 dark:text-text-dim uppercase tracking-[0.12em]">
                         <th class="px-4 py-2.5">Agent</th>
                         <th class="px-4 py-2.5">Host / IP</th>
@@ -141,7 +141,7 @@
                                 <p class="text-sm font-bold">No agents yet</p>
                                 <p class="text-xs text-slate-500 dark:text-text-dim">Register your first agent to start collecting telemetry.</p>
                                 {% if request.state.user and request.state.user.role == 'admin' %}
-                                <a href="/agents/deploy" class="mt-1 px-3 py-1.5 rounded-md text-xs font-bold bg-primary text-white hover:bg-primary/90 transition-all">Register agent</a>
+                                <a href="/agents/deploy" class="ovs-btn ovs-btn--primary ovs-btn--sm mt-1">Register agent</a>
                                 {% endif %}
                             </div>
                         </td>
@@ -154,9 +154,9 @@
             <span class="text-[11px] font-mono text-slate-500 dark:text-text-dim">Showing {{ agents|length }} of {{ total_count }} agent{{ 's' if total_count != 1 }}</span>
             <div class="flex items-center gap-1">
                 <a href="?page={{ page - 1 }}&q={{ q }}&status_filter={{ status_filter }}"
-                   class="px-2.5 py-1 rounded text-[11px] font-bold border border-slate-300 dark:border-line text-slate-600 dark:text-text-muted hover:border-primary hover:text-primary transition-colors {% if page <= 1 %}pointer-events-none opacity-40{% endif %}">Prev</a>
+                   class="ovs-btn ovs-btn--sm dark:text-text-muted {% if page <= 1 %}pointer-events-none opacity-40{% endif %}">Prev</a>
                 <a href="?page={{ page + 1 }}&q={{ q }}&status_filter={{ status_filter }}"
-                   class="px-2.5 py-1 rounded text-[11px] font-bold border border-slate-300 dark:border-line text-slate-600 dark:text-text-muted hover:border-primary hover:text-primary transition-colors {% if page >= total_pages %}pointer-events-none opacity-40{% endif %}">Next</a>
+                   class="ovs-btn ovs-btn--sm dark:text-text-muted {% if page >= total_pages %}pointer-events-none opacity-40{% endif %}">Next</a>
             </div>
         </div>
     </div>

@@ -19,42 +19,42 @@
     {% endif %}
 
     <!-- Add channel -->
-    <div class="rounded-xl bg-slate-100 dark:bg-card-dark border border-slate-200 dark:border-primary/5 p-4">
-        <p class="text-[10px] font-mono font-bold text-slate-500 uppercase tracking-widest mb-3">Add channel</p>
+    <div class="ovs-card p-4">
+        <p class="text-xs font-medium text-text-dim mb-3">Add channel</p>
         <div class="flex flex-wrap items-end gap-3">
             <label class="flex flex-col gap-1">
-                <span class="text-[10px] font-bold text-slate-500 uppercase">Name</span>
+                <span class="text-xs font-medium text-text-dim">Name</span>
                 <input id="c-name" type="text" placeholder="SOC on-call email"
-                    class="w-48 bg-white dark:bg-background-dark border border-slate-200 dark:border-slate-700/60 rounded-lg px-2.5 py-1.5 text-xs focus:ring-1 focus:ring-primary" />
+                    class="ovs-input w-48" />
             </label>
             <label class="flex flex-col gap-1">
-                <span class="text-[10px] font-bold text-slate-500 uppercase">Type</span>
-                <select id="c-type" class="bg-white dark:bg-background-dark border border-slate-200 dark:border-slate-700/60 rounded-lg px-2 py-1.5 text-xs">
+                <span class="text-xs font-medium text-text-dim">Type</span>
+                <select id="c-type" class="ovs-input">
                     <option value="email">Email</option>
                     <option value="webhook">Webhook</option>
                 </select>
             </label>
             <label class="flex flex-col gap-1 flex-1 min-w-[220px]">
-                <span class="text-[10px] font-bold text-slate-500 uppercase">Target</span>
+                <span class="text-xs font-medium text-text-dim">Target</span>
                 <input id="c-target" type="text" placeholder="soc@example.com or https://hooks.example.com/…"
-                    class="w-full bg-white dark:bg-background-dark border border-slate-200 dark:border-slate-700/60 rounded-lg px-2.5 py-1.5 text-xs font-mono focus:ring-1 focus:ring-primary" />
+                    class="ovs-input w-full font-mono" />
             </label>
             <label class="flex flex-col gap-1">
-                <span class="text-[10px] font-bold text-slate-500 uppercase">Min severity</span>
-                <select id="c-severity" class="bg-white dark:bg-background-dark border border-slate-200 dark:border-slate-700/60 rounded-lg px-2 py-1.5 text-xs">
+                <span class="text-xs font-medium text-text-dim">Min severity</span>
+                <select id="c-severity" class="ovs-input">
                     <option>LOW</option><option>MEDIUM</option><option selected>HIGH</option><option>CRITICAL</option>
                 </select>
             </label>
-            <button id="btn-add" class="px-4 py-1.5 rounded-lg text-xs font-bold bg-primary text-white hover:bg-primary/90 transition-all">Add channel</button>
+            <button id="btn-add" class="ovs-btn ovs-btn--primary ovs-btn--sm">Add channel</button>
         </div>
         <p id="add-error" class="hidden text-xs text-red-400 mt-2"></p>
     </div>
 
     <!-- Channels table -->
-    <div class="rounded-xl bg-slate-100 dark:bg-card-dark border border-slate-200 dark:border-primary/5 overflow-hidden">
+    <div class="ovs-card overflow-hidden">
         <div class="overflow-x-auto">
             <table class="w-full min-w-[640px] text-left">
-                <thead class="bg-slate-200/60 dark:bg-background-dark/60">
+                <thead class="ovs-thead">
                     <tr class="text-[10px] font-mono font-bold text-slate-500 uppercase tracking-widest">
                         <th class="px-4 py-2.5">Name</th>
                         <th class="px-4 py-2.5 w-24">Type</th>
@@ -77,10 +77,10 @@
     <!-- Delivery log -->
     <div>
         <h2 class="text-sm font-bold mb-2">Delivery log</h2>
-        <div class="rounded-xl bg-slate-100 dark:bg-card-dark border border-slate-200 dark:border-primary/5 overflow-hidden">
+        <div class="ovs-card overflow-hidden">
             <div class="overflow-x-auto">
                 <table class="w-full min-w-[640px] text-left">
-                    <thead class="bg-slate-200/60 dark:bg-background-dark/60">
+                    <thead class="ovs-thead">
                         <tr class="text-[10px] font-mono font-bold text-slate-500 uppercase tracking-widest">
                             <th class="px-4 py-2.5 w-40">Time</th>
                             <th class="px-4 py-2.5">Channel</th>

@@ -16,47 +16,47 @@
 
     {% if is_admin %}
     <!-- Add client -->
-    <div class="rounded-xl bg-slate-100 dark:bg-card-dark border border-slate-200 dark:border-primary/5 p-4">
-        <p class="text-[10px] font-mono font-bold text-slate-500 uppercase tracking-widest mb-3">Add client</p>
+    <div class="ovs-card p-4">
+        <p class="text-xs font-medium text-text-dim mb-3">Add client</p>
         <div class="flex flex-wrap items-end gap-3">
             <label class="flex flex-col gap-1">
-                <span class="text-[10px] font-bold text-slate-500 uppercase">Name</span>
+                <span class="text-xs font-medium text-text-dim">Name</span>
                 <input id="c-name" type="text" placeholder="Northwind Cloud"
-                    class="w-48 bg-white dark:bg-background-dark border border-slate-200 dark:border-slate-700/60 rounded-lg px-2.5 py-1.5 text-xs focus:ring-1 focus:ring-primary" />
+                    class="ovs-input w-48" />
             </label>
             <label class="flex flex-col gap-1">
-                <span class="text-[10px] font-bold text-slate-500 uppercase">Type</span>
-                <select id="c-org" class="bg-white dark:bg-background-dark border border-slate-200 dark:border-slate-700/60 rounded-lg px-2 py-1.5 text-xs">
+                <span class="text-xs font-medium text-text-dim">Type</span>
+                <select id="c-org" class="ovs-input">
                     {% for t in org_types %}<option>{{ t }}</option>{% endfor %}
                 </select>
             </label>
             <label class="flex flex-col gap-1">
-                <span class="text-[10px] font-bold text-slate-500 uppercase">Contact name</span>
+                <span class="text-xs font-medium text-text-dim">Contact name</span>
                 <input id="c-contact" type="text"
-                    class="w-40 bg-white dark:bg-background-dark border border-slate-200 dark:border-slate-700/60 rounded-lg px-2.5 py-1.5 text-xs" />
+                    class="ovs-input w-40" />
             </label>
             <label class="flex flex-col gap-1">
-                <span class="text-[10px] font-bold text-slate-500 uppercase">Contact email</span>
+                <span class="text-xs font-medium text-text-dim">Contact email</span>
                 <input id="c-email" type="text"
-                    class="w-52 bg-white dark:bg-background-dark border border-slate-200 dark:border-slate-700/60 rounded-lg px-2.5 py-1.5 text-xs font-mono" />
+                    class="ovs-input w-52 font-mono" />
             </label>
             <label class="flex flex-col gap-1">
-                <span class="text-[10px] font-bold text-slate-500 uppercase">Status</span>
-                <select id="c-status" class="bg-white dark:bg-background-dark border border-slate-200 dark:border-slate-700/60 rounded-lg px-2 py-1.5 text-xs">
+                <span class="text-xs font-medium text-text-dim">Status</span>
+                <select id="c-status" class="ovs-input">
                     {% for s in statuses %}<option>{{ s }}</option>{% endfor %}
                 </select>
             </label>
-            <button id="btn-add" class="px-4 py-1.5 rounded-lg text-xs font-bold bg-primary text-white hover:bg-primary/90 transition-all">Add client</button>
+            <button id="btn-add" class="ovs-btn ovs-btn--primary ovs-btn--sm">Add client</button>
         </div>
         <p id="form-msg" class="hidden text-xs mt-2"></p>
     </div>
     {% endif %}
 
     <!-- Clients table -->
-    <div class="rounded-xl bg-slate-100 dark:bg-card-dark border border-slate-200 dark:border-primary/5 overflow-hidden">
+    <div class="ovs-card overflow-hidden">
         <div class="overflow-x-auto">
             <table class="w-full min-w-[760px] text-left">
-                <thead class="bg-slate-200/60 dark:bg-background-dark/60">
+                <thead class="ovs-thead">
                     <tr class="text-[10px] font-mono font-bold text-slate-500 uppercase tracking-widest">
                         <th class="px-4 py-2.5">Client</th>
                         <th class="px-4 py-2.5 w-32">Type</th>

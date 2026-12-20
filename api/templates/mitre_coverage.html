@@ -14,21 +14,21 @@
                 Sparse cells mean no detection exists yet for that area.
             </p>
         </div>
-        <a href="/detection/rules" class="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-300 text-xs font-bold hover:border-primary hover:text-primary transition-colors">← Detection Rules</a>
+        <a href="/detection/rules" class="ovs-btn ovs-btn--sm">← Detection Rules</a>
     </div>
 
     <!-- Summary -->
-    <div class="rounded-xl bg-slate-100 dark:bg-card-dark border border-slate-200 dark:border-primary/5 grid grid-cols-3 divide-x divide-slate-200 dark:divide-slate-700/40">
+    <div class="ovs-card grid grid-cols-3 divide-x divide-slate-200 dark:divide-slate-700/40">
         <div class="p-4 flex flex-col gap-1">
-            <span class="text-[10px] font-mono font-bold text-slate-500 uppercase tracking-widest">Rules loaded</span>
+            <span class="text-xs font-medium text-text-dim">Rules loaded</span>
             <span class="text-xl font-bold tabular-nums text-primary">{{ coverage.total_rules }}</span>
         </div>
         <div class="p-4 flex flex-col gap-1">
-            <span class="text-[10px] font-mono font-bold text-slate-500 uppercase tracking-widest">Techniques covered</span>
+            <span class="text-xs font-medium text-text-dim">Techniques covered</span>
             <span class="text-xl font-bold tabular-nums text-violet-400">{{ coverage.total_techniques }}</span>
         </div>
         <div class="p-4 flex flex-col gap-1">
-            <span class="text-[10px] font-mono font-bold text-slate-500 uppercase tracking-widest">Tactics covered</span>
+            <span class="text-xs font-medium text-text-dim">Tactics covered</span>
             <span class="text-xl font-bold tabular-nums text-sky-400">{{ coverage.covered_tactics }} <span class="text-xs text-slate-500 font-normal">/ {{ coverage.tactic_universe }}</span></span>
         </div>
     </div>
@@ -37,7 +37,7 @@
     {% if coverage.tactics %}
     <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
         {% for tactic in coverage.tactics %}
-        <div class="rounded-xl bg-slate-100 dark:bg-card-dark border border-slate-200 dark:border-primary/5 p-4 space-y-2">
+        <div class="ovs-card p-4 space-y-2">
             <div class="flex items-center justify-between">
                 <span class="text-sm font-bold">{{ tactic.name }}</span>
                 <span class="font-mono text-[10px] font-bold text-slate-500">{{ tactic.id }}</span>
@@ -58,7 +58,7 @@
         {% endfor %}
     </div>
     {% else %}
-    <div class="flex flex-col items-center gap-2 py-14 text-center rounded-xl bg-slate-100 dark:bg-card-dark border border-slate-200 dark:border-primary/5">
+    <div class="ovs-card flex flex-col items-center gap-2 py-14 text-center">
         <span class="material-symbols-outlined text-[40px] text-slate-300 dark:text-slate-700">grid_off</span>
         <p class="text-sm font-bold">No detection rules loaded</p>
         <p class="text-xs text-slate-500">Add YAML rules under <code class="font-mono">api/app/detection/rules/</code>.</p>
