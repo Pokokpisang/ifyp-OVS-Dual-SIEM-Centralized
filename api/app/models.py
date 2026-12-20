@@ -154,6 +154,9 @@ class AgentRecord(Base):
     enable_logs = Column(Boolean, default=True)
     enable_fim = Column(Boolean, default=False)
     enable_metrics = Column(Boolean, default=True)
+    # Installer profile: "standard" (auditd + auth/syslog/audit/netsec logs)
+    # or "netsec" (game/network nodes: netsec feed + metrics only, no auditd).
+    install_profile = Column(String, default="standard", server_default="standard")
 
     # Lifecycle
     status = Column(String, default="pending")  # pending | active | offline (computed from last_seen)

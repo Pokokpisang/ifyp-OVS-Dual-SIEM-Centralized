@@ -22,9 +22,13 @@ def get_install_command(
     enable_logs: bool,
     enable_fim: bool,
     enable_metrics: bool,
+    profile: str = "standard",
 ) -> str:
     """
     Return the one-liner curl command the admin pastes on the target server.
+
+    ``profile="netsec"`` is for game/network nodes: no auditd, and the agent
+    ships only the netsec feed and metrics (see INSTALL_PROFILES).
 
     normalize_server_url() is called here so the URL is always well-formed —
     no double-port, no missing scheme.
@@ -42,7 +46,16 @@ def get_install_command(
         f"--logs {logs_str} "
         f"--fim {fim_str} "
         f"--metrics {metrics_str}"
+        + (" --profile netsec" if profile == "netsec" else "")
     )
+
+
+INSTALL_PROFILES = ("standard", "netsec")
+
+
+def normalize_profile(value) -> str:
+    """Map form/DB input onto a known installer profile (default standard)."""
+    return "netsec" if str(value or "").strip().lower() == "netsec" else "standard"
 
 
 # ---------------------------------------------------------------------------
@@ -76,6 +89,10 @@ AGENT_NAME="ovs-agent"
 ENABLE_LOGS="true"
 ENABLE_FIM="false"
 ENABLE_METRICS="true"
+# standard: auditd + auth/syslog/audit/netsec logs.
+# netsec:   game/network nodes. No auditd, no auth/syslog/audit shipping;
+#           only /var/log/ovs/netsec.jsonl and metrics.
+PROFILE="standard"
 
 AGENT_BIN="/usr/local/bin/ovs-agent"
 AGENT_CONF_DIR="/etc/ovs-agent"
@@ -93,6 +110,7 @@ while [[ $# -gt 0 ]]; do
     --logs)     ENABLE_LOGS="$2"; shift 2 ;;
     --fim)      ENABLE_FIM="$2";  shift 2 ;;
     --metrics)  ENABLE_METRICS="$2"; shift 2 ;;
+    --profile)  PROFILE="$2";     shift 2 ;;
     *) echo "Unknown argument: $1"; exit 1 ;;
   esac
 done
@@ -120,6 +138,18 @@ if [[ -z "$SERVER" ]]; then
   exit 1
 fi
 
+if [[ "$PROFILE" != "standard" && "$PROFILE" != "netsec" ]]; then
+  echo "Error: --profile must be 'standard' or 'netsec'." >&2
+  exit 1
+fi
+
+if [[ "$PROFILE" == "netsec" ]]; then
+  # Netsec is read through the log tailer, so logs stay on; everything else
+  # that tails or hooks the host is off.
+  ENABLE_LOGS="true"
+  ENABLE_FIM="false"
+fi
+
 # ---------------------------------------------------------------------------
 # OS Detection for log paths
 # ---------------------------------------------------------------------------
@@ -144,18 +174,32 @@ echo "========================================"
 echo "  OVS SIEM Agent Installer"
 echo "========================================"
 echo "  Server    : $SERVER"
+echo "  Profile   : $PROFILE"
 echo "  Name      : $AGENT_NAME"
 echo "  Logs      : $ENABLE_LOGS"
 echo "  FIM       : $ENABLE_FIM"
 echo "  Metrics   : $ENABLE_METRICS"
+if [[ "$PROFILE" == "netsec" ]]; then
+echo "  Ships     : $NETSEC_LOG + metrics only"
+else
 echo "  Auth Log  : $AUTH_LOG"
 echo "  Syslog    : $SYSLOG_PATH"
+fi
 echo "========================================"
 echo ""
 
 # ---------------------------------------------------------------------------
 # Install Dependencies (Auditd, Rsyslog)
 # ---------------------------------------------------------------------------
+if [[ "$PROFILE" == "netsec" ]]; then
+  echo "[1/7] Network-monitoring profile: skipping auditd and rsyslog setup."
+  # Undo our own audit rules if an earlier standard install left them.
+  if [[ -f /etc/audit/rules.d/ovs-siem.rules ]]; then
+    echo "    Removing OVS audit rules from an earlier standard install..."
+    rm -f /etc/audit/rules.d/ovs-siem.rules
+    if command -v augenrules &>/dev/null; then augenrules --load || true; fi
+  fi
+else
 echo "[1/7] Checking for dependencies..."
 PKGS=""
 if ! command -v auditctl &>/dev/null; then PKGS="$PKGS auditd"; fi
@@ -208,6 +252,7 @@ else
   service auditd restart || systemctl restart auditd || true
 fi
 echo "    Auditd configured successfully."
+fi
 
 # ---------------------------------------------------------------------------
 # Download agent binary (skip if already installed)
@@ -231,6 +276,12 @@ echo "    Binary ready: $AGENT_BIN"
 # ---------------------------------------------------------------------------
 echo "[3/7] Writing configuration..."
 mkdir -p "$AGENT_CONF_DIR"
+if [[ "$PROFILE" == "netsec" ]]; then
+  # Empty paths are skipped by the agent.
+  AUTH_LOG=""
+  SYSLOG_PATH=""
+  AUDITD_LOG=""
+fi
 cat > "$AGENT_CONF" <<EOF
 server_url: "$SERVER"
 agent_name: "$AGENT_NAME"
@@ -396,6 +447,7 @@ def get_reinstall_command(
     enable_logs: bool,
     enable_fim: bool,
     enable_metrics: bool,
+    profile: str = "standard",
 ) -> str:
     """
     Returns a one-liner that uninstalls the current agent and installs it again.
@@ -409,7 +461,8 @@ def get_reinstall_command(
         name=name,
         enable_logs=enable_logs,
         enable_fim=enable_fim,
-        enable_metrics=enable_metrics
+        enable_metrics=enable_metrics,
+        profile=profile,
     )
     # Combine uninstall and install
     return f"curl -s {base}/uninstall.sh | sudo bash && {install_cmd}"

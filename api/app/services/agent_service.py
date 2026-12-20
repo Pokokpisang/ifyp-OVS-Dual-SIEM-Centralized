@@ -65,6 +65,7 @@ def create_agent(
     enable_fim: bool,
     enable_metrics: bool,
     db: Session,
+    install_profile: str = "standard",
 ) -> tuple[models.AgentRecord, str]:
     """
     Persist a new *pending* agent record.
@@ -92,6 +93,7 @@ def create_agent(
         enable_logs=enable_logs,
         enable_fim=enable_fim,
         enable_metrics=enable_metrics,
+        install_profile=install_profile,
         status="pending",
         lifecycle_status="pending_registration",
     )
@@ -343,6 +345,7 @@ def _agent_to_dict(a: models.AgentRecord) -> dict:
         "enable_logs": a.enable_logs,
         "enable_fim": a.enable_fim,
         "enable_metrics": a.enable_metrics,
+        "install_profile": getattr(a, "install_profile", None) or "standard",
         "is_deleted": getattr(a, "is_deleted", False),
         "lifecycle_status": getattr(a, "lifecycle_status", "pending_registration") or "pending_registration",
         "deleted_at": a.deleted_at.strftime("%Y-%m-%d %H:%M UTC") if getattr(a, "deleted_at", None) else None,

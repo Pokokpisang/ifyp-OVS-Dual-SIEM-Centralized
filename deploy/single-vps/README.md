@@ -155,8 +155,10 @@ another web server owns 80/443. Leave it running and skip Caddy instead.
 
 ## 6. Enroll the game nodes
 
-Agents → Deploy in the dashboard, then run the shown `curl ... | sudo bash`
-command on SG2, SG3 and SG4. Then follow `scripts/netsec/README.md` on each
+Agents → Deploy in the dashboard, switch on **Network monitoring only (game
+node)**, then run the shown `curl ... | sudo bash` command (it ends in
+`--profile netsec`) on SG2, SG3 and SG4. Check `uname -m` is `x86_64` first;
+only an amd64 agent is built. Then follow `scripts/netsec/README.md` on each
 node (FastNetMon hook, traffic sampler).
 
 ## Operating notes

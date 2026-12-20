@@ -232,9 +232,10 @@ def submit_agents_new(
     enable_logs: bool = Form(False),
     enable_fim: bool = Form(False),
     enable_metrics: bool = Form(False),
+    install_profile: str = Form("standard"),
     database: Session = Depends(db.get_db),
 ):
-    from ..services.installer_service import get_install_command
+    from ..services.installer_service import get_install_command, normalize_profile
     import traceback
 
     try:
@@ -243,7 +244,12 @@ def submit_agents_new(
         normalized = normalize_server_url(raw_server, port)
         _, warning = validate_server_address(normalized)
 
-        print(f"DEBUG: Registering agent {agent_name} with logs={enable_logs}, fim={enable_fim}, metrics={enable_metrics}")
+        profile = normalize_profile(install_profile)
+        if profile == "netsec":
+            # Game/network node: netsec feed (read by the log tailer) + metrics.
+            enable_logs, enable_fim = True, False
+
+        print(f"DEBUG: Registering agent {agent_name} with profile={profile}, logs={enable_logs}, fim={enable_fim}, metrics={enable_metrics}")
 
         agent, raw_token = create_agent(
             agent_name=agent_name,
@@ -255,6 +261,7 @@ def submit_agents_new(
             enable_logs=enable_logs,
             enable_fim=enable_fim,
             enable_metrics=enable_metrics,
+            install_profile=profile,
             db=database,
         )
 
@@ -266,6 +273,7 @@ def submit_agents_new(
             enable_logs=enable_logs,
             enable_fim=enable_fim,
             enable_metrics=enable_metrics,
+            profile=profile,
         )
 
         return templates.TemplateResponse("agents_new.html", {
@@ -476,6 +484,7 @@ def get_agent_detail(
             enable_logs=agent.enable_logs,
             enable_fim=agent.enable_fim,
             enable_metrics=agent.enable_metrics,
+            profile=getattr(agent, "install_profile", None) or "standard",
         )
 
     # Standalone uninstall command

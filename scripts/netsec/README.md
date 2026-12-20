@@ -46,9 +46,13 @@ and never reach the detection engine.
 
 ## Per-node setup (run by an operator, not automated)
 
-1. Enroll the node as an OVS agent (Agents → Deploy). Agents built from this
-   branch tail `/var/log/ovs/netsec.jsonl` by default; older installs need
-   `netsec: "/var/log/ovs/netsec.jsonl"` under `log_paths:` in the agent config.
+1. Enroll the node as an OVS agent (Agents → Deploy) with **Network
+   monitoring only (game node)** switched on. That install profile
+   (`--profile netsec`) skips auditd and does not ship auth/syslog/audit
+   lines, so a flood that fills syslog never turns into a flood of requests
+   to the SIEM; the agent sends only `/var/log/ovs/netsec.jsonl` and metrics.
+   Older installs need `netsec: "/var/log/ovs/netsec.jsonl"` under
+   `log_paths:` in the agent config.
 2. Copy the scripts:
    ```bash
    sudo install -d -m 755 /opt/ovs/netsec
