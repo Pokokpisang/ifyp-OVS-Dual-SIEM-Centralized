@@ -430,7 +430,7 @@ def test_network_template_renders_traffic_chart_and_rates():
         user={"username": "a", "role": "admin"}), cookies={}, headers={})
     html = tpl.render(request=request, **ctx)
     assert 'id="tr-chart"' in html and 'id="tr-data"' in html
-    assert "342 pps" in html                       # inbound now card
+    assert "342 <small>pps</small>" in html         # inbound now card (unit set smaller)
     assert "bg-series-1" in html                   # node colour from design tokens
     assert "Mbps" in html and "(bytes)" not in html  # no more lifetime byte totals
     assert "No attacks or detector events in this range" in html

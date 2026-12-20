@@ -5,67 +5,72 @@
     <meta charset="utf-8" />
     <meta content="width=device-width, initial-scale=1.0" name="viewport" />
     <title>{% block title %}OVS — Security Operations{% endblock %}</title>
+    <link rel="icon" type="image/png" sizes="32x32" href="/static/img/favicon-32x32.png" />
+    <link rel="apple-touch-icon" href="/static/img/apple-touch-icon.png" />
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-    <!-- Google Fonts — IBM Plex per the 2026-07 design (styles.css tokens) -->
+    <!-- Fonts: the OVS Client Area type set (Montserrat headings, Rubik body, JetBrains Mono numbers) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&amp;family=IBM+Plex+Sans:wght@400;500;600;700&amp;display=swap"
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&amp;family=Montserrat:wght@600;700;800;900&amp;family=Rubik:wght@400;500;600&amp;display=swap"
         rel="stylesheet" />
     <!-- Material Symbols -->
-    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght@100..700,0..1&amp;display=swap"
-        rel="stylesheet" />
     <link
         href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap"
         rel="stylesheet" />
     <script id="tailwind-config">
-        // Design tokens from Design/OVS SECOPS_Design/.../styles.css (dark theme)
+        // Design tokens mirror static/css/ovs.css (the OVS Client Area palette).
+        // Token NAMES are unchanged so every page picks up the new look.
         tailwind.config = {
             darkMode: "class",
             theme: {
                 extend: {
                     colors: {
-                        "primary": "#F05484",
-                        "background-light": "#f8f6f6",
-                        "background-dark": "#18161a",   // --bg
-                        "elev": "#1d1b20",              // --bg-elev
-                        "card-dark": "#1f1d22",         // --surface
-                        "hover-dark": "#26232b",        // --bg-hover
-                        "line": "#2a2730",              // --border
-                        "line-strong": "#3a3640",       // --border-strong
-                        "text-main": "#ededed",
-                        "text-muted": "#a09da6",
-                        "text-dim": "#6f6c75",
-                        "ok": "#3ecf8e",
+                        "primary": "#F05484",           // --ovs-brand
+                        "primary-dark": "#c23a65",      // --ovs-brand-dark
+                        "link": "#ff8fb2",              // --ovs-link
+                        "background-light": "#f4f4f7",
+                        "background-dark": "#111114",   // --ovs-bg
+                        "side": "#0c0c0f",              // --ovs-side
+                        "elev": "#141418",              // --ovs-elev (recessed rows)
+                        "card-dark": "#18181c",         // --ovs-surface
+                        "surface-2": "#212126",         // --ovs-surface-2
+                        "hover-dark": "#212126",        // --ovs-surface-2
+                        "surface-3": "#2b2b31",         // --ovs-surface-3
+                        "line": "#25252b",              // --ovs-line
+                        "line-strong": "#34343c",       // --ovs-line-2
+                        "text-main": "#ececf1",         // --ovs-text
+                        "text-muted": "#b9b9c3",        // --ovs-text-2
+                        "text-dim": "#8b8b96",          // --ovs-muted
+                        "ok": "#3ddc84",
                         "info": "#5b9eff",
-                        "severity-critical": "#ff4d6d", // --crit
-                        "severity-warning": "#f59b00",  // --high
+                        "severity-critical": "#ff4d6d",
+                        "severity-warning": "#f59b00",
                         "med": "#f0c04a",
                         "low": "#5b9eff",
                         "accent": "#f59b00",
                         // Chart series, fixed order, dark-surface steps of a
-                        // CVD-validated categorical palette. Assign by entity
-                        // (node), never by rank.
+                        // CVD-validated categorical palette (re-validated on
+                        // #18181c). Assign by entity (node), never by rank.
                         "series-1": "#338ced",
                         "series-2": "#e76624",
                         "series-3": "#00a888",
                         "series-4": "#d28e05",
                     },
                     fontFamily: {
-                        "display": ["IBM Plex Sans", "sans-serif"],
-                        "mono": ["IBM Plex Mono", "ui-monospace", "monospace"],
+                        "display": ["Rubik", "system-ui", "sans-serif"],
+                        "head": ["Montserrat", "Segoe UI", "system-ui", "sans-serif"],
+                        "mono": ["JetBrains Mono", "ui-monospace", "monospace"],
                     },
-                    borderRadius: { "DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px" },
+                    // Crisp corners to match the notched Client Area look.
+                    borderRadius: { "DEFAULT": "2px", "md": "2px", "lg": "3px", "xl": "4px", "2xl": "4px", "full": "9999px" },
                 },
             },
         }
     </script>
+    <link rel="stylesheet" href="/static/css/ovs.css?v=2.14.0" />
     <style>
-        body {
-            font-family: 'IBM Plex Sans', sans-serif;
-            font-feature-settings: 'ss01', 'cv11';
-            overflow: hidden; /* Prevent body scroll */
-        }
-        .tabular-nums, .font-mono { font-variant-numeric: tabular-nums; }
+        body { overflow: hidden; /* Prevent body scroll */ }
 
         .material-symbols-outlined {
             font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
@@ -95,148 +100,127 @@
 {% set current_user = request.state.user if request.state.user else {'username': '', 'role': 'client'} %}
 {% set role = current_user.role %}
 
-{# Nav entry: active-state link. #}
+{# Nav entry: active-state link (pink edge + pink icon, as in the Client Area). #}
 {% macro nav_item(href, icon, label, active) -%}
-    <a class="flex items-center gap-3 px-3 py-2 rounded-lg {% if active %}bg-primary text-white{% else %}text-slate-600 dark:text-slate-300 hover:bg-primary/10 hover:text-primary{% endif %} font-medium transition-colors"
-        href="{{ href }}">
-        <span class="material-symbols-outlined text-[20px]">{{ icon }}</span>
-        <span class="text-sm">{{ label }}</span>
+    <a class="ovs-nav" href="{{ href }}"{% if active %} aria-current="page"{% endif %}>
+        <span class="material-symbols-outlined">{{ icon }}</span>
+        <span>{{ label }}</span>
         {{ caller() if caller }}
     </a>
 {%- endmacro %}
 
 {# Nav entry for a page that has no route yet: visibly disabled, never a dead link. #}
 {% macro nav_soon(icon, label) -%}
-    <div class="flex items-center gap-3 px-3 py-2 rounded-lg text-slate-400 dark:text-slate-600 cursor-not-allowed select-none"
-        title="Coming soon — not yet available">
-        <span class="material-symbols-outlined text-[20px]">{{ icon }}</span>
-        <span class="text-sm">{{ label }}</span>
-        <span class="ml-auto text-[9px] font-bold uppercase tracking-widest border border-slate-300 dark:border-slate-700 rounded px-1.5 py-0.5">Soon</span>
+    <div class="ovs-nav ovs-nav--soon select-none" title="Coming soon — not yet available">
+        <span class="material-symbols-outlined">{{ icon }}</span>
+        <span>{{ label }}</span>
+        <span class="ml-auto ovs-tag ovs-tag--caps">Soon</span>
     </div>
 {%- endmacro %}
 
-<body
-    class="bg-background-light dark:bg-background-dark text-slate-900 dark:text-text-main font-display h-screen flex overflow-hidden">
+<body class="bg-background-dark text-text-main font-display h-screen flex overflow-hidden">
 
     <!-- Mobile Sidebar Backdrop -->
-    <div id="sidebar-backdrop" onclick="toggleSidebar()" class="fixed inset-0 bg-black/50 z-40 lg:hidden hidden backdrop-blur-sm"></div>
+    <div id="sidebar-backdrop" onclick="toggleSidebar()" class="fixed inset-0 bg-black/60 z-40 lg:hidden hidden backdrop-blur-sm"></div>
 
-    <!-- Left Sidebar — 232px per the design shell spec -->
+    <!-- Left Sidebar — 232px, as in the Client Area shell -->
     <aside id="main-sidebar"
-        class="fixed inset-y-0 left-0 w-[232px] border-r border-slate-200 dark:border-line flex flex-col h-full bg-background-light dark:bg-background-dark z-50 transition-transform -translate-x-full lg:translate-x-0 lg:static shrink-0">
-        <div class="p-5 flex items-center justify-between">
-            <div class="flex flex-col gap-0.5">
-                <h1 class="text-xl font-bold text-primary tracking-tight">OVS</h1>
-                <p class="text-[10px] text-slate-500 dark:text-text-dim font-medium uppercase tracking-widest">Security Ops</p>
-            </div>
-            <button onclick="toggleSidebar()" class="lg:hidden p-2 text-slate-500 hover:text-primary">
+        class="fixed inset-y-0 left-0 w-[232px] border-r border-line flex flex-col h-full bg-side z-50 transition-transform -translate-x-full lg:translate-x-0 lg:static shrink-0">
+        <div class="h-[60px] shrink-0 flex items-center justify-between gap-2 pl-5 pr-3">
+            <a href="/dashboard" class="inline-flex items-center gap-2.5" aria-label="OVS Monitoring home">
+                <img src="/static/img/ovs-logo-light@2x.png" alt="OVS" width="77" height="28" class="ovs-logo">
+                <span class="ovs-tag ovs-tag--caps">Monitoring</span>
+            </a>
+            <button onclick="toggleSidebar()" class="lg:hidden p-2 text-text-dim hover:text-primary" aria-label="Close menu">
                 <span class="material-symbols-outlined">close</span>
             </button>
         </div>
-        <nav class="flex-1 px-4 py-4 space-y-8 overflow-y-auto overflow-x-hidden no-scrollbar">
+        <nav class="flex-1 px-3 pt-1 pb-3 overflow-y-auto overflow-x-hidden no-scrollbar">
             <!-- Command -->
-            <div>
-                <p class="px-3 mb-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest">Command</p>
-                <div class="space-y-1">
-                    {{ nav_item('/dashboard', 'dashboard', 'Overview', request.url.path == '/dashboard') }}
-                    {% call nav_item('/alerts', 'notifications_active', 'Alerts', request.url.path == '/alerts') %}
-                        <span id="nav-alerts-badge" class="ml-auto hidden text-[10px] font-bold bg-primary/20 text-primary rounded-full px-2 py-0.5"></span>
-                    {% endcall %}
-                </div>
+            <div class="grid gap-0.5">
+                {{ nav_item('/dashboard', 'dashboard', 'Overview', request.url.path == '/dashboard') }}
+                {% call nav_item('/alerts', 'notifications_active', 'Alerts', request.url.path == '/alerts') %}
+                    <span id="nav-alerts-badge" class="ml-auto hidden text-[10px] font-bold bg-primary/20 text-primary rounded-full px-2 py-0.5"></span>
+                {% endcall %}
             </div>
             <!-- Assets -->
-            <div>
-                <p class="px-3 mb-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest">Assets</p>
-                <div class="space-y-1">
-                    {{ nav_item('/agents', 'badge', 'Agents', request.url.path == '/agents') }}
-                    {{ nav_item('/logs', 'description', 'Logs', request.url.path == '/logs') }}
-                    {% if role in ('admin', 'analyst') %}
-                        {{ nav_item('/network', 'lan', 'Network', request.url.path == '/network') }}
-                        {{ nav_item('/clients', 'group', 'Clients', request.url.path.startswith('/clients')) }}
-                    {% endif %}
-                </div>
+            <p class="ovs-nav__group">Assets</p>
+            <div class="grid gap-0.5">
+                {{ nav_item('/agents', 'badge', 'Agents', request.url.path == '/agents') }}
+                {{ nav_item('/logs', 'description', 'Logs', request.url.path == '/logs') }}
+                {% if role in ('admin', 'analyst') %}
+                    {{ nav_item('/network', 'lan', 'Network', request.url.path.startswith('/network')) }}
+                    {{ nav_item('/clients', 'group', 'Clients', request.url.path.startswith('/clients')) }}
+                {% endif %}
             </div>
             {% if role in ('admin', 'analyst') %}
             <!-- Detection -->
-            <div>
-                <p class="px-3 mb-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest">Detection</p>
-                <div class="space-y-1">
-                    {{ nav_item('/detection/rules', 'gavel', 'Detection Rules', request.url.path == '/detection/rules') }}
-                    {{ nav_item('/detection/mitre', 'grid_view', 'MITRE Coverage', request.url.path == '/detection/mitre') }}
-                    {{ nav_item('/ai-triage', 'psychology', 'AI Triage', request.url.path == '/ai-triage') }}
-                </div>
+            <p class="ovs-nav__group">Detection</p>
+            <div class="grid gap-0.5">
+                {{ nav_item('/detection/rules', 'gavel', 'Detection Rules', request.url.path == '/detection/rules') }}
+                {{ nav_item('/detection/mitre', 'grid_view', 'MITRE Coverage', request.url.path == '/detection/mitre') }}
+                {{ nav_item('/ai-triage', 'psychology', 'AI Triage', request.url.path == '/ai-triage') }}
             </div>
             <!-- Response -->
-            <div>
-                <p class="px-3 mb-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest">Response</p>
-                <div class="space-y-1">
-                    {% call nav_item('/soar/actions', 'bolt', 'SOAR', request.url.path == '/soar/actions') %}
-                        <span id="nav-soar-badge" class="ml-auto hidden text-[10px] font-bold bg-amber-500/20 text-amber-400 rounded-full px-2 py-0.5"></span>
-                    {% endcall %}
-                    {{ nav_item('/soar/history', 'history', 'SOAR History', request.url.path == '/soar/history') }}
-                </div>
+            <p class="ovs-nav__group">Response</p>
+            <div class="grid gap-0.5">
+                {% call nav_item('/soar/actions', 'bolt', 'SOAR', request.url.path == '/soar/actions') %}
+                    <span id="nav-soar-badge" class="ml-auto hidden text-[10px] font-bold bg-amber-500/20 text-amber-400 rounded-full px-2 py-0.5"></span>
+                {% endcall %}
+                {{ nav_item('/soar/history', 'history', 'SOAR History', request.url.path == '/soar/history') }}
             </div>
             {% endif %}
             {% if role == 'admin' %}
             <!-- Admin -->
-            <div>
-                <p class="px-3 mb-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest">Admin</p>
-                <div class="space-y-1">
-                    {{ nav_item('/notifications', 'notifications', 'Notifications', request.url.path == '/notifications') }}
-                    {{ nav_item('/settings/users', 'manage_accounts', 'Users & RBAC', request.url.path == '/settings/users') }}
-                    {{ nav_soon('summarize', 'Reports') }}
-                </div>
+            <p class="ovs-nav__group">Admin</p>
+            <div class="grid gap-0.5">
+                {{ nav_item('/notifications', 'notifications', 'Notifications', request.url.path == '/notifications') }}
+                {{ nav_item('/settings/users', 'manage_accounts', 'Users & RBAC', request.url.path == '/settings/users') }}
+                {{ nav_soon('summarize', 'Reports') }}
             </div>
             <!-- System -->
-            <div>
-                <p class="px-3 mb-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest">System</p>
-                <div class="space-y-1">
-                    {{ nav_item('/settings', 'settings', 'Settings', request.url.path == '/settings') }}
-                    {{ nav_item('/audit', 'receipt_long', 'Audit Trail', request.url.path == '/audit') }}
-                </div>
+            <p class="ovs-nav__group">System</p>
+            <div class="grid gap-0.5">
+                {{ nav_item('/settings', 'settings', 'Settings', request.url.path == '/settings') }}
+                {{ nav_item('/audit', 'receipt_long', 'Audit Trail', request.url.path == '/audit') }}
             </div>
             {% endif %}
         </nav>
-        <div class="p-4 border-t border-slate-200 dark:border-line flex flex-col gap-4">
-            <div class="flex items-center gap-2 px-2">
-                <span class="h-1.5 w-1.5 rounded-full bg-ok animate-pulse"></span>
-                <span class="text-[11px] text-slate-500 dark:text-text-muted">Backend</span>
-                <span class="font-mono text-[10px] text-slate-500 dark:text-text-dim ml-auto">v2.13.0</span>
-            </div>
-            <div
-                class="flex items-center gap-3 p-2 rounded-xl bg-slate-100 dark:bg-card-dark border border-slate-200 dark:border-line">
-                <div class="h-8 w-8 rounded-full bg-primary/20 flex items-center justify-center text-primary font-bold text-xs">
-                    {{ current_user.username[:2]|upper if current_user.username else '?' }}</div>
-                <div class="flex flex-col overflow-hidden flex-1">
-                    <span class="text-xs font-semibold truncate">{{ current_user.username or 'Unknown' }}</span>
-                    <span class="text-[10px] text-slate-500 uppercase tracking-widest truncate">{{ role }}</span>
+        <div class="border-t border-line px-3 pt-2.5 pb-3.5 grid gap-1">
+            <div class="flex items-center gap-3 px-3 py-1.5">
+                <span class="ovs-avatar">{{ current_user.username[:2]|upper if current_user.username else '?' }}</span>
+                <div class="flex flex-col overflow-hidden flex-1 leading-tight">
+                    <span class="text-sm font-medium truncate">{{ current_user.username or 'Unknown' }}</span>
+                    <span class="text-[11px] text-text-dim capitalize truncate">{{ role }}</span>
                 </div>
-                <form method="POST" action="/logout" class="shrink-0">
-                    <button type="submit" title="Log out"
-                        class="p-1.5 rounded-lg text-slate-500 hover:text-primary hover:bg-primary/10 transition-colors flex items-center">
-                        <span class="material-symbols-outlined text-[18px]">logout</span>
-                    </button>
-                </form>
+                <span class="flex items-center gap-1.5 text-[10px] font-mono text-text-dim" title="Backend reachable">
+                    <span class="h-1.5 w-1.5 rounded-full bg-ok animate-pulse"></span>v2.13.0</span>
             </div>
+            <form method="POST" action="/logout">
+                <button type="submit" class="ovs-nav ovs-nav--button">
+                    <span class="material-symbols-outlined">logout</span>
+                    <span>Sign out</span>
+                </button>
+            </form>
         </div>
     </aside>
 
     <!-- Main Content Area -->
     <main class="flex-1 flex flex-col min-w-0 h-full overflow-hidden relative">
-        <!-- Top Navigation — 56px per the design shell spec -->
+        <!-- Top bar — 60px, as in the Client Area shell -->
         <header
-            class="h-14 border-b border-slate-200 dark:border-line bg-white/80 dark:bg-background-dark/80 backdrop-blur-md flex items-center justify-between px-4 lg:px-6 shrink-0 sticky top-0 z-30 w-full">
-            <div class="flex items-center gap-4">
-                <button onclick="toggleSidebar()" class="lg:hidden p-2 text-slate-500 hover:text-primary transition-colors flex items-center justify-center">
+            class="h-[60px] border-b border-line bg-background-dark flex items-center justify-between gap-3 px-4 lg:px-6 shrink-0 sticky top-0 z-30 w-full">
+            <div class="flex items-center gap-3 min-w-0">
+                <button onclick="toggleSidebar()" class="lg:hidden p-2 text-text-dim hover:text-primary transition-colors flex items-center justify-center" aria-label="Open menu">
                     <span class="material-symbols-outlined !text-[24px]">menu</span>
                 </button>
-                <h2 class="text-lg font-bold whitespace-nowrap">{% block page_title %}Overview{% endblock %}</h2>
+                <h1 class="font-head text-[1.2rem] font-extrabold whitespace-nowrap truncate">{% block page_title %}Overview{% endblock %}</h1>
             </div>
 
-            <div class="flex items-center gap-2 sm:gap-4">
+            <div class="flex items-center gap-2 sm:gap-3">
                 {% block header_actions %}
                 {% endblock %}
-                <span class="hidden sm:inline text-[10px] font-bold uppercase tracking-widest border rounded-full px-2.5 py-1 {% if role == 'client' %}border-sky-500/40 text-sky-400{% else %}border-primary/40 text-primary{% endif %}">
+                <span class="hidden sm:inline-flex ovs-tag ovs-tag--caps {% if role == 'client' %}text-sky-400{% else %}ovs-tag--brand{% endif %}">
                     {% if role == 'client' %}Client view{% else %}Admin / SOC{% endif %}
                 </span>
             </div>

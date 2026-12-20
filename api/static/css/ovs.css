@@ -1,0 +1,159 @@
+/*
+ * OVS design layer — matches the OVS Client Area (console.ovshosting.com):
+ * Montserrat headings, Rubik body, JetBrains Mono numbers, pink brand,
+ * pixel-notched corners. Source of truth for the hex values; the Tailwind
+ * tokens in templates/base.html mirror them (keep both in sync).
+ */
+:root {
+  --ovs-brand: #f05484;
+  --ovs-brand-hover: #ff6f9c;
+  --ovs-brand-dark: #c23a65;
+  --ovs-on-brand: #0a0a0c;
+  --ovs-bg: #111114;
+  --ovs-side: #0c0c0f;
+  --ovs-elev: #141418;
+  --ovs-surface: #18181c;
+  --ovs-surface-2: #212126;
+  --ovs-surface-3: #2b2b31;
+  --ovs-line: #25252b;
+  --ovs-line-2: #34343c;
+  --ovs-text: #ececf1;
+  --ovs-text-2: #b9b9c3;
+  --ovs-muted: #8b8b96;
+  --ovs-link: #ff8fb2;
+  --ovs-ok: #3ddc84;
+  --ovs-warn: #ffb020;
+  --ovs-danger: #ff6b63;
+  --ovs-font-head: "Montserrat", "Segoe UI", system-ui, sans-serif;
+  --ovs-font-body: "Rubik", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --ovs-font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  /* Stepped "pixel" corners: 6px for cards, 3px for buttons, tags and inputs. */
+  --ovs-notch: polygon(0 6px, 3px 6px, 3px 3px, 6px 3px, 6px 0, calc(100% - 6px) 0, calc(100% - 6px) 3px, calc(100% - 3px) 3px, calc(100% - 3px) 6px, 100% 6px, 100% calc(100% - 6px), calc(100% - 3px) calc(100% - 6px), calc(100% - 3px) calc(100% - 3px), calc(100% - 6px) calc(100% - 3px), calc(100% - 6px) 100%, 6px 100%, 6px calc(100% - 3px), 3px calc(100% - 3px), 3px calc(100% - 6px), 0 calc(100% - 6px));
+  --ovs-notch-xs: polygon(0 3px, 3px 3px, 3px 0, calc(100% - 3px) 0, calc(100% - 3px) 3px, 100% 3px, 100% calc(100% - 3px), calc(100% - 3px) calc(100% - 3px), calc(100% - 3px) 100%, 3px 100%, 3px calc(100% - 3px), 0 calc(100% - 3px));
+  color-scheme: dark;
+}
+
+body {
+  font-family: var(--ovs-font-body);
+  -webkit-font-smoothing: antialiased;
+  line-height: 1.55;
+}
+h1, h2, h3, .font-head { font-family: var(--ovs-font-head); text-wrap: balance; }
+.tabular-nums, .font-mono { font-variant-numeric: tabular-nums; }
+a.ovs-link, .ovs-link { color: var(--ovs-link); text-decoration: underline; text-underline-offset: 2px; }
+
+.ovs-notch-xs { clip-path: var(--ovs-notch-xs); }
+
+/* ---------- Card: 1px stepped edge drawn by two clipped layers ---------- */
+.ovs-card { position: relative; isolation: isolate; min-width: 0; }
+.ovs-card::before, .ovs-card::after {
+  content: ""; position: absolute; z-index: -1; pointer-events: none; clip-path: var(--ovs-notch);
+}
+.ovs-card::before { inset: 0; background: var(--ovs-card-edge, var(--ovs-line-2)); }
+.ovs-card::after { inset: 1px; background: var(--ovs-card-fill, var(--ovs-surface)); }
+.ovs-card--pink { --ovs-card-edge: var(--ovs-brand); }
+.ovs-card--recessed { --ovs-card-fill: var(--ovs-elev); }
+.ovs-card__head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 12px; padding: 16px 20px 14px; }
+.ovs-card__head--line { border-bottom: 1px solid var(--ovs-line); }
+.ovs-card__title { font-family: var(--ovs-font-head); font-weight: 800; font-size: 1rem; line-height: 1.3; color: var(--ovs-text); }
+.ovs-card__sub { margin-top: 4px; font-size: .8rem; color: var(--ovs-muted); }
+.ovs-notice { display: flex; align-items: flex-start; gap: 12px; padding: 12px 18px; font-size: .84rem; color: var(--ovs-text-2); }
+
+/* ---------- Kicker: small pink overline above a title ---------- */
+.ovs-kicker {
+  font-family: var(--ovs-font-head); font-size: .68rem; font-weight: 800;
+  letter-spacing: .14em; text-transform: uppercase; color: var(--ovs-link);
+}
+
+/* ---------- Stat tile ---------- */
+.ovs-stat { display: grid; gap: 6px; padding: 16px 18px 18px; align-content: start; }
+.ovs-stat__label { display: flex; align-items: center; gap: 8px; font-size: .84rem; color: var(--ovs-muted); }
+.ovs-stat__label .material-symbols-outlined { font-size: 18px; }
+.ovs-stat__value {
+  font-family: var(--ovs-font-head); font-weight: 800; font-size: 1.5rem; line-height: 1.15;
+  font-variant-numeric: tabular-nums; color: var(--ovs-text);
+}
+.ovs-stat__value small { font-family: var(--ovs-font-body); font-size: .84rem; font-weight: 400; color: var(--ovs-muted); }
+.ovs-stat__note { font-size: .78rem; color: var(--ovs-muted); }
+
+/* ---------- Buttons ---------- */
+.ovs-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 38px; padding: 0 14px; border: 0; clip-path: var(--ovs-notch-xs);
+  background: var(--ovs-surface-2); color: var(--ovs-text);
+  font-size: .9rem; font-weight: 500; line-height: 1.2; white-space: nowrap; text-decoration: none;
+  cursor: pointer; transition: background-color .12s;
+}
+.ovs-btn:hover { background: var(--ovs-surface-3); }
+.ovs-btn:focus-visible { clip-path: none; outline: 2px solid var(--ovs-brand); outline-offset: 2px; }
+.ovs-btn .material-symbols-outlined { font-size: 18px; }
+.ovs-btn--sm { min-height: 32px; padding: 0 12px; font-size: .84rem; }
+.ovs-btn--primary { background: var(--ovs-brand); color: var(--ovs-on-brand); font-weight: 600; box-shadow: inset 0 -3px 0 var(--ovs-brand-dark); }
+.ovs-btn--primary:hover { background: var(--ovs-brand-hover); }
+.ovs-btn--caps { font-family: var(--ovs-font-head); font-weight: 800; letter-spacing: .08em; text-transform: uppercase; font-size: .84rem; }
+.ovs-btn--ghost { background: transparent; color: var(--ovs-text-2); }
+.ovs-btn--ghost:hover { background: var(--ovs-surface-2); color: var(--ovs-text); }
+.ovs-btn--block { width: 100%; }
+
+/* ---------- Segmented control (one choice of several) ---------- */
+.ovs-seg { display: inline-flex; gap: 2px; padding: 3px; clip-path: var(--ovs-notch-xs); background: var(--ovs-surface-2); }
+.ovs-seg button, .ovs-seg__item {
+  display: inline-flex; align-items: center; min-height: 28px; padding: 0 12px; border: 0;
+  background: transparent; color: var(--ovs-muted); font-size: .84rem; font-weight: 500; cursor: pointer;
+}
+.ovs-seg button:hover, .ovs-seg__item:hover { color: var(--ovs-text); }
+.ovs-seg button[aria-pressed="true"], .ovs-seg__item.is-active {
+  clip-path: var(--ovs-notch-xs); background: var(--ovs-surface); color: var(--ovs-text); box-shadow: inset 0 -2px 0 var(--ovs-brand);
+}
+.ovs-seg input:focus-visible + .ovs-seg__item, .ovs-seg button:focus-visible { outline: 2px solid var(--ovs-brand); outline-offset: 1px; clip-path: none; }
+
+/* ---------- Tags ---------- */
+.ovs-tag {
+  display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; clip-path: var(--ovs-notch-xs);
+  background: var(--ovs-surface-2); color: var(--ovs-text-2); font-size: .76rem; font-weight: 500; line-height: 1.5; white-space: nowrap;
+}
+.ovs-tag .material-symbols-outlined { font-size: 14px; }
+.ovs-tag--caps { font-family: var(--ovs-font-head); font-size: .64rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.ovs-tag--pink { background: var(--ovs-brand); color: var(--ovs-on-brand); }
+.ovs-tag--brand { color: var(--ovs-link); }
+.ovs-tag--ok { color: var(--ovs-ok); }
+.ovs-tag--warn { color: var(--ovs-warn); }
+.ovs-tag--danger { color: var(--ovs-danger); }
+
+/* ---------- Inputs and selects ---------- */
+.ovs-input {
+  min-height: 34px; padding: 0 10px; border: 0; clip-path: var(--ovs-notch-xs);
+  background-color: var(--ovs-surface-2); color: var(--ovs-text); font-size: .86rem;
+}
+.ovs-input:focus { outline: none; box-shadow: inset 0 -2px 0 var(--ovs-brand); }
+.ovs-field-label { font-size: .76rem; font-weight: 500; color: var(--ovs-muted); }
+
+/* ---------- Tables ---------- */
+.ovs-tbl { width: 100%; border-collapse: collapse; font-size: .84rem; }
+.ovs-tbl th {
+  text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--ovs-line);
+  font-size: .76rem; font-weight: 500; color: var(--ovs-muted); white-space: nowrap;
+}
+.ovs-tbl td { padding: 10px 14px; border-bottom: 1px solid var(--ovs-line); vertical-align: middle; white-space: nowrap; }
+.ovs-tbl th:first-child, .ovs-tbl td:first-child { padding-left: 20px; }
+.ovs-tbl th:last-child, .ovs-tbl td:last-child { padding-right: 20px; }
+.ovs-tbl > tbody > tr:last-child > td { border-bottom: 0; }
+.ovs-tbl > tbody > tr:hover { background: color-mix(in srgb, var(--ovs-surface-2) 60%, transparent); }
+
+/* ---------- Shell: sidebar navigation ---------- */
+.ovs-nav__group { margin: 18px 0 6px; padding-left: 12px; font-size: .76rem; font-weight: 500; color: var(--ovs-muted); }
+.ovs-nav {
+  display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 0 12px;
+  clip-path: var(--ovs-notch-xs); color: var(--ovs-text-2); font-size: .92rem; font-weight: 500; text-decoration: none;
+}
+.ovs-nav .material-symbols-outlined { font-size: 20px; color: var(--ovs-muted); }
+.ovs-nav:hover { background: var(--ovs-surface); color: var(--ovs-text); }
+.ovs-nav[aria-current="page"] { background: var(--ovs-surface-2); color: var(--ovs-text); box-shadow: inset 3px 0 0 var(--ovs-brand); }
+.ovs-nav[aria-current="page"] .material-symbols-outlined { color: var(--ovs-brand); }
+.ovs-nav--soon, .ovs-nav--soon:hover { background: transparent; color: var(--ovs-muted); cursor: not-allowed; }
+.ovs-nav--button { width: 100%; border: 0; background: transparent; cursor: pointer; text-align: left; }
+.ovs-avatar {
+  display: inline-grid; place-items: center; width: 32px; height: 32px; flex: none; clip-path: var(--ovs-notch-xs);
+  background: var(--ovs-surface-2); color: var(--ovs-text); font-family: var(--ovs-font-head); font-size: .74rem; font-weight: 800;
+}
+.ovs-logo { height: 28px; width: auto; }
