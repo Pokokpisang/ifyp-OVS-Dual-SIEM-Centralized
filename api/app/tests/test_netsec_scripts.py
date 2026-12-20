@@ -125,3 +125,40 @@ def test_sampler_window_event_is_accepted_by_server():
     parsed = netsec_service.parse_line(json.dumps(ev))
     assert isinstance(parsed, netsec_service.TrafficSampleBatch)
     assert parsed.window == 20 and len(parsed.ports) == 2
+
+
+def test_emit_creates_group_writable_feed(tmp_path, monkeypatch):
+    """FastNetMon runs its hook as the `fastnetmon` user while the sampler
+    runs as root; whoever creates the feed must leave it group-writable or
+    the other writer's events are silently lost."""
+    import grp
+    import os
+    import stat
+
+    emit_mod = _load("netsec_emit")
+    group = grp.getgrgid(os.getgid()).gr_name  # a group that surely exists
+    monkeypatch.setenv("OVS_NETSEC_GROUP", group)
+    old = os.umask(0o022)
+    try:
+        path = tmp_path / "ovs" / "netsec.jsonl"
+        emit_mod.emit({"detector": "nftables", "event_type": "block_summary"}, str(path))
+        emit_mod.emit({"detector": "nftables", "event_type": "block_summary"}, str(path))
+    finally:
+        os.umask(old)
+
+    assert stat.S_IMODE(path.parent.stat().st_mode) == 0o2770
+    assert stat.S_IMODE(path.stat().st_mode) == 0o660
+    assert path.stat().st_gid == grp.getgrnam(group).gr_gid
+    assert len(path.read_text().splitlines()) == 2
+
+
+def test_emit_leaves_existing_permissions_alone(tmp_path):
+    import os
+    import stat
+
+    emit_mod = _load("netsec_emit")
+    path = tmp_path / "netsec.jsonl"
+    path.write_text("")
+    os.chmod(path, 0o600)
+    emit_mod.emit({"detector": "nftables", "event_type": "block_summary"}, str(path))
+    assert stat.S_IMODE(path.stat().st_mode) == 0o600

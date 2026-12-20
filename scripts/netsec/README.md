@@ -68,6 +68,21 @@ and never reach the detection engine.
    Do not configure BGP, ExaBGP or a blackhole: FastNetMon's "ban" is only the
    hook that calls the script. Optionally set `OVS_FNM_PPS_THRESHOLD` in the
    service environment so the threshold appears next to each value.
+
+   FastNetMon runs its hook as the `fastnetmon` user, while the traffic
+   sampler and CrowdSec run as root. Let it write to the feed:
+   ```bash
+   sudo groupadd -f ovs-netsec
+   sudo usermod -aG ovs-netsec fastnetmon
+   sudo install -d -m 2770 -g ovs-netsec /var/log/ovs
+   sudo touch /var/log/ovs/netsec.jsonl
+   sudo chgrp ovs-netsec /var/log/ovs/netsec.jsonl && sudo chmod 660 /var/log/ovs/netsec.jsonl
+   sudo systemctl restart fastnetmon
+   sudo -u fastnetmon test -w /var/log/ovs/netsec.jsonl && echo writable
+   ```
+   (`netsec_emit.py` creates the directory and file this way itself when the
+   `ovs-netsec` group exists; the commands fix nodes where a root hook created
+   them first.)
 4. **CrowdSec (NODEONE first; optional on game nodes).** Install with the
    nginx, sshd and mail collections, **no bouncer**. Copy
    `crowdsec-file-ovs.yaml` to `/etc/crowdsec/notifications/`, add
