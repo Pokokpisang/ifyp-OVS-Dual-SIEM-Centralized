@@ -8,7 +8,7 @@ import math
 from typing import Optional
 import os
 from ..auth.csrf import verify_form_csrf
-from ..auth.dependencies import require_admin_auth, require_admin_html, require_analyst_html
+from ..auth.dependencies import require_admin_auth, require_admin_html, require_analyst_html, require_network_html
 from ..services.agent_service import (
     create_agent, compute_agent_status,
     get_agent_by_id, delete_agent_by_id, purge_agent_by_id, delete_metric_only_host,
@@ -337,7 +337,7 @@ def view_agents_history(
 @router.get(
     "/network",
     response_class=HTMLResponse,
-    dependencies=[Depends(require_analyst_html)],
+    dependencies=[Depends(require_network_html)],
 )
 def view_network(
     request: Request,
@@ -357,7 +357,7 @@ def view_network(
 @router.get(
     "/network/attacks/{event_id}",
     response_class=HTMLResponse,
-    dependencies=[Depends(require_analyst_html)],
+    dependencies=[Depends(require_network_html)],
 )
 def view_network_attack(
     request: Request,
@@ -376,7 +376,7 @@ def view_network_attack(
 @router.get(
     "/network/baseline",
     response_class=HTMLResponse,
-    dependencies=[Depends(require_analyst_html)],
+    dependencies=[Depends(require_network_html)],
 )
 def view_network_baseline(
     request: Request,

@@ -123,8 +123,9 @@ Note for scaling: these are per-process; revisit before running multiple uvicorn
 ### Auth, Users, RBAC
 
 - Session auth: signed cookie + server-side `server_sessions` rows (hash-stored tokens); `ServerSessionMiddleware` sets `request.state.user = {username, role}`.
-- **DB users** (`users` table, managed at `/settings/users`): roles `admin | analyst | client`. DB rows are authoritative for their username; env accounts (`DASHBOARD_*`, `CLIENT_*`) remain break-glass bootstrap. Role change/deactivation/deletion revoke live sessions immediately.
-- Role gates (auth/dependencies.py): `require_html_auth`, `require_api_auth`, `require_admin_auth/html`, `require_analyst_auth/html`, `require_agent_key`, `require_client_key` (portal).
+- **DB users** (`users` table, managed at `/settings/users`): roles `admin | analyst | client | network`. DB rows are authoritative for their username; env accounts (`DASHBOARD_*`, `CLIENT_*`) remain break-glass bootstrap. Role change/deactivation/deletion revoke live sessions immediately.
+- `network` role = network monitoring only (`/network`, `/network/baseline`, `/network/attacks/*`, read-only). Enforced deny-by-default in `ServerSessionMiddleware` via `auth/roles.py:network_role_allows` (other page GETs redirect to `/network`, everything else 403), so new routes stay closed to it unless added to that allowlist. Signs in to `/network`; the sidebar shows only network links.
+- Role gates (auth/dependencies.py): `require_html_auth`, `require_api_auth`, `require_admin_auth/html`, `require_analyst_auth/html`, `require_network_html` (network pages: admin, analyst, network), `require_agent_key`, `require_client_key` (portal).
 - CSRF: Origin/Referer-based (`verify_json_csrf` / `verify_form_csrf`).
 
 ### Audit Trail
@@ -148,7 +149,8 @@ SQLAlchemy models in `api/app/models.py`. Tables: `logs`, `metrics`, `alerts`, `
 |---|---|---|
 | `/dashboard` `/alerts` `/alerts/{id}/investigation` `/agents` `/agents/{id}` `/logs` | all roles | core SOC pages |
 | `/agents/deploy` | admin | agent registration wizard (`/agents/new` redirects) |
-| `/network` `/network/baseline` `/network/attacks/{id}` `/soar/history` `/soar/actions` `/ai-triage` `/clients` `/clients/{id}` `/detection/mitre` | admin+analyst | (`/detection/rules` analyst read, admin toggle) |
+| `/network` `/network/baseline` `/network/attacks/{id}` | admin+analyst+network | network monitoring |
+| `/soar/history` `/soar/actions` `/ai-triage` `/clients` `/clients/{id}` `/detection/mitre` | admin+analyst | (`/detection/rules` analyst read, admin toggle) |
 | `/audit` `/notifications` `/settings` `/settings/users` | admin | (`/rules`, `/soar/settings`, `/system-health-rules` redirect into the new pages) |
 
 JSON APIs live under `/api/…` in routers: `api_metrics`, `soar`, `ai_triage`, `settings`, `system_health_rules`, `audit`, `notifications`, `users`, `clients`, `portal`, `rules` (detection), `agents`, `collector`.

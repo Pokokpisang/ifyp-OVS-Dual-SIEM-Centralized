@@ -11,7 +11,8 @@
         <p class="text-xs text-slate-500 dark:text-slate-400">
             Roles: <span class="font-mono">admin</span> (full access) ·
             <span class="font-mono">analyst</span> (SOC operations, can submit SOAR actions) ·
-            <span class="font-mono">client</span> (read-only).
+            <span class="font-mono">client</span> (read-only) ·
+            <span class="font-mono">network</span> (network monitoring pages only, read-only).
             Role changes and deactivation revoke the user's active sessions immediately.
         </p>
     </div>
@@ -92,6 +93,7 @@
         admin: 'text-primary bg-primary/10 border-primary/20',
         analyst: 'text-sky-400 bg-sky-500/10 border-sky-500/20',
         client: 'text-slate-400 bg-slate-500/10 border-slate-500/20',
+        network: 'text-ok bg-ok/10 border-ok/20',
     };
     let roles = [];
 

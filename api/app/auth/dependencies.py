@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from .. import db as db_module
 from ..services.agent_service import get_agent_metadata_by_key, update_last_seen
 from .exceptions import LoginRequiredException
+from .roles import NETWORK_ROLE, landing_page, network_role_allows  # noqa: F401 (re-exported)
 
 
 def require_html_auth(request: Request) -> None:
@@ -45,6 +46,15 @@ def require_analyst_html(request: Request) -> None:
         raise LoginRequiredException()
     if user.get("role") not in ("admin", "analyst"):
         raise HTTPException(status_code=403, detail="Analyst or admin access required.")
+
+
+def require_network_html(request: Request) -> None:
+    """Network monitoring pages: admin, analyst or the network-only role."""
+    user = getattr(request.state, "user", None)
+    if not user:
+        raise LoginRequiredException()
+    if user.get("role") not in ("admin", "analyst", NETWORK_ROLE):
+        raise HTTPException(status_code=403, detail="Network monitoring access required.")
 
 
 def require_analyst_auth(request: Request) -> None:
