@@ -310,6 +310,24 @@
           </div>
 
           <div class="space-y-3">
+            <!-- Install profile: network monitoring only (game nodes) -->
+            <label class="flex items-center justify-between p-3.5 rounded-lg bg-slate-50 dark:bg-background-dark border border-transparent hover:border-primary/10 cursor-pointer transition-colors">
+              <div class="flex items-center gap-3">
+                <span class="material-symbols-outlined text-slate-400 text-[20px]">lan</span>
+                <div>
+                  <p class="text-sm font-semibold">Network monitoring only (game node)</p>
+                  <p class="text-xs text-slate-500">No auditd, no auth/syslog/audit shipping. Sends only the netsec feed (FastNetMon, CrowdSec, traffic samples) and metrics.</p>
+                </div>
+              </div>
+              <div>
+                <input type="checkbox" id="install_profile" name="install_profile" value="netsec" class="toggle-input" />
+                <label for="install_profile" class="toggle-track">
+                  <span class="toggle-thumb"></span>
+                </label>
+              </div>
+            </label>
+
+            <div id="host-log-options" class="space-y-3">
             <!-- Enable Logs -->
             <label class="flex items-center justify-between p-3.5 rounded-lg bg-slate-50 dark:bg-background-dark border border-transparent hover:border-primary/10 cursor-pointer transition-colors">
               <div class="flex items-center gap-3">
@@ -343,6 +361,8 @@
                 </label>
               </div>
             </label>
+
+            </div>
 
             <!-- Enable Metrics -->
             <label class="flex items-center justify-between p-3.5 rounded-lg bg-slate-50 dark:bg-background-dark border border-transparent hover:border-primary/10 cursor-pointer transition-colors">
@@ -444,6 +464,16 @@
       }, 2500);
     });
   }
+
+  // Network-only profile: host log options don't apply, so hide them.
+  (function () {
+    const profile = document.getElementById('install_profile');
+    const hostOpts = document.getElementById('host-log-options');
+    if (!profile || !hostOpts) return;
+    const sync = () => { hostOpts.hidden = profile.checked; };
+    profile.addEventListener('change', sync);
+    sync();
+  })();
 
   // Scroll to success section after form submission
   const shouldScroll = "{{ 'true' if created_agent else 'false' }}" === "true";

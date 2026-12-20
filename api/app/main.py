@@ -151,6 +151,7 @@ def run_startup_migrations():
             ")"
         ),
         "ALTER TABLE agent_records ADD COLUMN IF NOT EXISTS client_id INTEGER",
+        "ALTER TABLE agent_records ADD COLUMN IF NOT EXISTS install_profile VARCHAR DEFAULT 'standard'",
         "CREATE INDEX IF NOT EXISTS ix_agent_records_client_id ON agent_records (client_id)",
         # Network monitoring (netsec feed from FastNetMon / CrowdSec / nftables)
         (

@@ -132,7 +132,7 @@ Note for scaling: these are per-process; revisit before running multiple uvicorn
 ### Agent Registration Flow
 
 1. Create an `AgentRecord` with a one-time registration token via `/agents/deploy` (admin)
-2. Install with `curl http://<server>/install.sh | bash -- --token <token>`
+2. Install with `curl http://<server>/install.sh | bash -- --token <token>`. `--profile netsec` (Deploy page toggle "Network monitoring only", stored as `agent_records.install_profile`) is for game/network nodes: no auditd, empty auth/syslog/auditd paths, ships only the netsec feed + metrics, and removes `ovs-siem.rules` left by an earlier standard install.
 3. Agent POSTs `X-Agent-Token` to `/api/agents/register` → server validates SHA-256 hash, returns permanent `agent_key`
 4. Subsequent requests use `X-Agent-Key`; token nulled after first use. Agents heartbeat every 60s, send metrics every 5s, and poll `/api/agent/rules` every 5 min (currently returns `[]`).
 
