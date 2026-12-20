@@ -62,9 +62,12 @@ overridden.
 ## 4. Build the agent binary the installer serves
 
 ```bash
-docker run --rm -v "$PWD/agent:/src" -v "$PWD/api/downloads:/out" -w /src golang:1.22 \
+docker run --rm -e CGO_ENABLED=0 -v "$PWD/agent:/src" -v "$PWD/api/downloads:/out" -w /src golang:1.22 \
   go build -o /out/ovs-agent-linux-amd64 ./cmd/agent
 ```
+
+Run it from the repo root. `CGO_ENABLED=0` makes a static binary, so it runs
+on any node regardless of its glibc version.
 
 ## 5. Start
 
