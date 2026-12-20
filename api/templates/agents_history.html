@@ -39,19 +39,19 @@
             <div class="relative">
                 <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-lg">search</span>
                 <input name="q" value="{{ q }}" type="text"
-                    class="pl-10 pr-4 py-2 bg-white dark:bg-card-dark border border-primary/10 rounded-lg text-sm focus:ring-2 focus:ring-primary focus:border-transparent transition-all w-64"
+                    class="ovs-input pl-10 w-64"
                     placeholder="Search name, hostname, IP, ID..." />
             </div>
-            <button type="submit" class="px-4 py-2 bg-primary text-white text-sm font-medium rounded-lg hover:bg-primary/90 transition-all">Search</button>
+            <button type="submit" class="ovs-btn ovs-btn--primary ovs-btn--sm">Search</button>
         </form>
     </div>
 
     <!-- Table -->
-    <div class="bg-white dark:bg-card-dark rounded-xl border border-primary/5 shadow-sm overflow-hidden">
+    <div class="ovs-card overflow-hidden">
         <div class="overflow-x-auto">
             <table class="w-full text-left text-sm">
-                <thead>
-                    <tr class="bg-slate-50 dark:bg-slate-800/50 border-b border-primary/10 text-[10px] uppercase tracking-wider text-slate-500">
+                <thead class="ovs-thead">
+                    <tr class="text-[10px] uppercase tracking-wider text-slate-500">
                         <th class="px-4 py-3 font-bold">Agent Name</th>
                         <th class="px-4 py-3 font-bold">Agent ID</th>
                         <th class="px-4 py-3 font-bold">Hostname</th>

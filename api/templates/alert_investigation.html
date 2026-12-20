@@ -12,17 +12,13 @@
         top: 20px;
         bottom: -24px;
         width: 2px;
-        background: rgba(240,86,132,0.2);
+        background: var(--ovs-line-2);
     }
     .timeline-item:last-child .timeline-line::before { display: none; }
     .fade-in { animation: fadeIn .4s ease-in-out; }
     @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
-    .status-btn { transition: all .2s; }
-    .status-btn.active {
-        background: rgba(240,86,132,0.2);
-        border-color: #f05684;
-        color: #f05684;
-    }
+    .status-btn { transition: background-color .12s, color .12s; }
+    .status-btn.active { background: var(--ovs-surface); color: var(--ovs-text); box-shadow: inset 0 -2px 0 var(--ovs-brand); }
     .health-bar-fill { transition: width .6s ease; }
 </style>
 {% endblock %}
@@ -30,7 +26,7 @@
 {% block page_title %}Alert Investigation{% endblock %}
 
 {% block header_actions %}
-<a href="/alerts" class="flex items-center gap-1 px-3 py-1.5 rounded-lg text-sm text-slate-400 hover:text-primary hover:bg-primary/10 transition-colors">
+<a href="/alerts" class="ovs-btn ovs-btn--sm ovs-btn--ghost">
     <span class="material-symbols-outlined text-[18px]">arrow_back</span>
     Back to Alerts
 </a>
@@ -67,54 +63,54 @@
         <div class="lg:col-span-2 space-y-8">
 
             <!-- Card: Alert Details -->
-            <section class="bg-primary/5 border border-primary/10 rounded-lg p-6">
-                <h4 class="text-sm font-bold text-primary mb-6 flex items-center gap-2">
-                    <span class="material-symbols-outlined text-sm">info</span>Alert Details
+            <section class="ovs-card p-6">
+                <h4 class="ovs-card__title mb-6 flex items-center gap-2">
+                    <span class="material-symbols-outlined text-[18px] text-primary">info</span>Alert Details
                 </h4>
                 <div class="grid grid-cols-2 md:grid-cols-3 gap-6">
                     <div>
-                        <p class="text-slate-400 text-[10px] uppercase font-bold mb-1">Severity</p>
+                        <p class="text-xs font-medium text-text-dim mb-1">Severity</p>
                         <div class="flex items-center gap-2">
                             <div id="sev-dot" class="w-2 h-2 rounded-full animate-pulse"></div>
                             <p id="det-severity" class="text-sm font-medium">—</p>
                         </div>
                     </div>
                     <div>
-                        <p class="text-slate-400 text-[10px] uppercase font-bold mb-1">Rule Name</p>
+                        <p class="text-xs font-medium text-text-dim mb-1">Rule Name</p>
                         <p id="det-rule" class="text-sm font-medium break-words">—</p>
                     </div>
                     <div>
-                        <p class="text-slate-400 text-[10px] uppercase font-bold mb-1">MITRE Technique</p>
+                        <p class="text-xs font-medium text-text-dim mb-1">MITRE Technique</p>
                         <p id="det-mitre" class="text-sm font-medium text-primary">—</p>
                     </div>
                     <div>
-                        <p class="text-slate-400 text-[10px] uppercase font-bold mb-1">Affected Agent</p>
+                        <p class="text-xs font-medium text-text-dim mb-1">Affected Agent</p>
                         <p id="det-host" class="text-sm font-medium">—</p>
                     </div>
                     <div>
-                        <p class="text-slate-400 text-[10px] uppercase font-bold mb-1">Detection Engine</p>
+                        <p class="text-xs font-medium text-text-dim mb-1">Detection Engine</p>
                         <div id="det-engine-badge">—</div>
                     </div>
                     <div>
-                        <p class="text-slate-400 text-[10px] uppercase font-bold mb-1">Timestamp</p>
+                        <p class="text-xs font-medium text-text-dim mb-1">Timestamp</p>
                         <p id="det-ts" class="text-sm font-medium">—</p>
                     </div>
                     <div class="col-span-2 md:col-span-3">
-                        <p class="text-slate-400 text-[10px] uppercase font-bold mb-1">Description</p>
+                        <p class="text-xs font-medium text-text-dim mb-1">Description</p>
                         <p id="det-desc" class="text-sm text-slate-300 break-words">—</p>
                     </div>
                 </div>
             </section>
 
             <!-- Card: Detection Details (YAML Metadata) -->
-            <section id="yaml-metadata-section" class="hidden bg-violet-500/5 border border-violet-500/20 rounded-lg p-6">
-                <h4 class="text-sm font-bold text-violet-400 mb-6 flex items-center gap-2">
-                    <span class="material-symbols-outlined text-sm">analytics</span>Detection Metadata
+            <section id="yaml-metadata-section" class="hidden ovs-card p-6">
+                <h4 class="ovs-card__title mb-6 flex items-center gap-2">
+                    <span class="material-symbols-outlined text-[18px] text-violet-400">analytics</span>Detection Metadata
                 </h4>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
                     <!-- Risk Score Gauge -->
                     <div class="flex flex-col items-center justify-center p-4 bg-background-dark/50 rounded-lg border border-white/5">
-                        <p class="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-4">Risk Confidence</p>
+                        <p class="text-xs font-medium text-text-dim mb-4">Risk Confidence</p>
                         <div class="relative flex items-center justify-center">
                             <svg class="w-32 h-32 transform -rotate-90">
                                 <circle cx="64" cy="64" r="58" stroke="currentColor" stroke-width="8" fill="transparent" class="text-slate-800" />
@@ -124,7 +120,7 @@
                             </svg>
                             <div class="absolute flex flex-col items-center justify-center">
                                 <span id="risk-val" class="text-3xl font-black text-white">—</span>
-                                <span class="text-[10px] font-bold text-slate-500 uppercase">SCORE</span>
+                                <span class="text-xs font-medium text-text-dim">SCORE</span>
                             </div>
                         </div>
                     </div>
@@ -132,7 +128,7 @@
                     <!-- MITRE & Rule Info -->
                     <div class="space-y-4">
                         <div>
-                            <p class="text-slate-400 text-[10px] uppercase font-bold mb-1">MITRE ATT&CK</p>
+                            <p class="text-xs font-medium text-text-dim mb-1">MITRE ATT&CK</p>
                             <div class="space-y-2">
                                 <div class="flex items-center gap-2">
                                     <span class="text-[10px] font-bold text-slate-500">Tactic:</span>
@@ -145,7 +141,7 @@
                             </div>
                         </div>
                         <div>
-                            <p class="text-slate-400 text-[10px] uppercase font-bold mb-1">Rule ID</p>
+                            <p class="text-xs font-medium text-text-dim mb-1">Rule ID</p>
                             <p id="meta-rule-id" class="text-xs font-mono text-slate-300 bg-black/30 px-2 py-1 rounded border border-white/5">—</p>
                         </div>
                     </div>
@@ -154,13 +150,13 @@
                 <!-- Match Reasons List -->
                 <div class="mt-8 space-y-4">
                     <div>
-                        <p class="text-slate-400 text-[10px] uppercase font-bold mb-2">Analysis Findings</p>
+                        <p class="text-xs font-medium text-text-dim mb-2">Analysis Findings</p>
                         <ul id="match-reasons-list" class="space-y-2">
                             <!-- filled by JS -->
                         </ul>
                     </div>
                     <div id="adj-reasons-container" class="hidden">
-                        <p class="text-slate-400 text-[10px] uppercase font-bold mb-2">Risk Adjustments</p>
+                        <p class="text-xs font-medium text-text-dim mb-2">Risk Adjustments</p>
                         <ul id="adj-reasons-list" class="space-y-2">
                             <!-- filled by JS -->
                         </ul>
@@ -168,7 +164,7 @@
 
                     <!-- Evidence Summary (filled by JS for YAML alerts) -->
                     <div id="evidence-summary-section" class="hidden mt-2">
-                        <p class="text-slate-400 text-[10px] uppercase font-bold mb-2">Evidence Summary</p>
+                        <p class="text-xs font-medium text-text-dim mb-2">Evidence Summary</p>
                         <div id="evidence-narrative" class="text-[11px] text-slate-400 italic mb-3"></div>
                         <ul id="evidence-fields-list" class="space-y-1.5">
                             <!-- filled by JS -->
@@ -187,26 +183,26 @@
             </section>
 
             <!-- Card: Analyst Assessment -->
-            <section class="bg-primary/5 border border-primary/10 rounded-lg p-6">
-                <h4 class="text-sm font-bold text-primary mb-6 flex items-center gap-2">
-                    <span class="material-symbols-outlined text-sm">rate_review</span>Analyst Assessment
+            <section class="ovs-card p-6">
+                <h4 class="ovs-card__title mb-6 flex items-center gap-2">
+                    <span class="material-symbols-outlined text-[18px] text-primary">rate_review</span>Analyst Assessment
                 </h4>
                 <div class="space-y-6">
                     <div>
-                        <p class="text-slate-400 text-[10px] uppercase font-bold mb-3">Status Update</p>
-                        <div class="flex flex-wrap gap-3" id="status-btns">
+                        <p class="text-xs font-medium text-text-dim mb-3">Status Update</p>
+                        <div class="ovs-seg flex-wrap" id="status-btns">
                             {% for s in ['New', 'Investigating', 'Resolved', 'False Positive'] %}
                             <button onclick="setStatus('{{ s }}')" data-status="{{ s }}"
-                                class="status-btn px-4 py-2 rounded-full border border-primary/30 text-xs font-bold hover:bg-primary/10 transition-all">
+                                class="status-btn">
                                 {{ s }}
                             </button>
                             {% endfor %}
                         </div>
                     </div>
                     <div>
-                        <p class="text-slate-400 text-[10px] uppercase font-bold mb-3">Investigation Notes</p>
+                        <p class="text-xs font-medium text-text-dim mb-3">Investigation Notes</p>
                         <textarea id="analyst-notes" rows="5"
-                            class="w-full bg-background-dark border border-primary/20 rounded-lg p-4 text-sm focus:ring-1 focus:ring-primary outline-none resize-none placeholder-slate-600"
+                            class="ovs-input w-full bg-background-dark border-primary/20 p-4 outline-none resize-none placeholder-slate-600"
                             placeholder="Enter findings, evidence, or next steps…"></textarea>
                     </div>
                     <div class="flex items-center justify-between">
@@ -215,7 +211,7 @@
                         </p>
                         <p id="assessment-err-msg" class="text-xs text-red-400 hidden"></p>
                         <button onclick="saveAssessment()"
-                            class="ml-auto px-6 py-2 bg-primary text-white rounded-lg text-sm font-bold hover:bg-primary/80 transition-colors shadow-lg shadow-primary/20 flex items-center gap-2">
+                            class="ovs-btn ovs-btn--primary ovs-btn--sm ml-auto shadow-primary/20 flex items-center gap-2">
                             <span class="material-symbols-outlined text-[16px]">save</span>Save Assessment
                         </button>
                     </div>
@@ -223,9 +219,9 @@
             </section>
 
             <!-- Card: AI Alert Triage (v2.5.0) -->
-            <section id="ai-triage-card" class="bg-primary/5 border border-primary/10 rounded-lg p-6">
-                <h4 class="text-sm font-bold text-primary mb-4 flex items-center gap-2">
-                    <span class="material-symbols-outlined text-sm">psychology</span>AI Alert Triage
+            <section id="ai-triage-card" class="ovs-card p-6">
+                <h4 class="ovs-card__title mb-4 flex items-center gap-2">
+                    <span class="material-symbols-outlined text-[18px] text-primary">psychology</span>AI Alert Triage
                     <span class="text-[10px] font-normal text-slate-500 ml-1">(Advisory Only — AI output requires analyst review)</span>
                     <span id="ai-triage-status-badge" class="ml-auto px-2 py-0.5 rounded text-[10px] font-bold border uppercase hidden"></span>
                 </h4>
@@ -245,7 +241,7 @@
                 <div id="ai-triage-none" class="space-y-3">
                     <p class="text-slate-500 text-xs italic">No AI triage has been run for this alert yet.</p>
                     <button id="ai-triage-run-btn" onclick="runAITriage()"
-                        class="px-4 py-2 bg-primary text-white rounded-lg text-xs font-bold hover:bg-primary/80 transition-colors flex items-center gap-2 shadow-lg shadow-primary/20">
+                        class="ovs-btn ovs-btn--primary ovs-btn--sm flex items-center gap-2 shadow-primary/20">
                         <span class="material-symbols-outlined text-[14px]">psychology</span>Run AI Triage
                     </button>
                 </div>
@@ -268,19 +264,19 @@
             </section>
 
             <!-- Card: SOAR Response -->
-            <section id="soar-card" class="bg-primary/5 border border-primary/10 rounded-lg p-6 hidden">
-                <h4 class="text-sm font-bold text-primary mb-4 flex items-center gap-2">
-                    <span class="material-symbols-outlined text-sm">security</span>SOAR Response
+            <section id="soar-card" class="ovs-card p-6 hidden">
+                <h4 class="ovs-card__title mb-4 flex items-center gap-2">
+                    <span class="material-symbols-outlined text-[18px] text-primary">security</span>SOAR Response
                     <span id="soar-mode-badge" class="shrink-0 px-2 py-0.5 rounded text-[10px] font-bold border uppercase bg-slate-500/10 text-slate-400 border-slate-500/20 ml-auto"></span>
                 </h4>
                 <!-- recommendation area -->
                 <div id="soar-recommendation"></div>
                 <!-- history area -->
                 <div id="soar-history-wrapper" class="hidden mt-6">
-                    <p class="text-slate-400 text-[10px] uppercase font-bold mb-3">Response History</p>
+                    <p class="text-xs font-medium text-text-dim mb-3">Response History</p>
                     <div class="overflow-x-auto rounded-lg border border-primary/10">
                         <table class="w-full text-left text-xs">
-                            <thead class="bg-primary/10 text-slate-400 uppercase font-bold">
+                            <thead class="ovs-thead">
                                 <tr>
                                     <th class="px-4 py-2">Time</th>
                                     <th class="px-4 py-2">Playbook</th>
@@ -300,9 +296,9 @@
             </section>
 
             <!-- Card: Correlated Events -->
-            <section class="bg-primary/5 border border-primary/10 rounded-lg overflow-hidden">
+            <section class="ovs-card overflow-hidden">
                 <div class="p-6 border-b border-primary/10 flex justify-between items-center">
-                    <h4 class="text-sm font-bold text-primary uppercase flex items-center gap-2">
+                    <h4 class="ovs-kicker flex items-center gap-2">
                         <span class="material-symbols-outlined text-sm">timeline</span>Correlated Events
                         <span id="corr-count" class="ml-1 px-2 py-0.5 rounded-full bg-primary/10 text-primary text-[10px] font-bold"></span>
                     </h4>
@@ -313,7 +309,7 @@
                 </div>
                 <div class="overflow-x-auto">
                     <table class="w-full text-left text-xs">
-                        <thead class="bg-primary/10 text-slate-400 uppercase font-bold">
+                        <thead class="ovs-thead">
                             <tr>
                                 <th class="px-6 py-3">Timestamp</th>
                                 <th class="px-6 py-3">Host</th>
@@ -337,18 +333,18 @@
         <div class="space-y-8">
 
             <!-- Card: Timeline -->
-            <section class="bg-primary/5 border border-primary/10 rounded-lg p-6">
-                <h4 class="text-sm font-bold text-primary mb-6 flex items-center gap-2">
-                    <span class="material-symbols-outlined text-sm">schedule</span>Timeline
+            <section class="ovs-card p-6">
+                <h4 class="ovs-card__title mb-6 flex items-center gap-2">
+                    <span class="material-symbols-outlined text-[18px] text-primary">schedule</span>Timeline
                 </h4>
                 <div id="timeline-container" class="relative space-y-6"></div>
                 <div id="timeline-empty" class="hidden text-sm text-slate-500">No timeline data available.</div>
             </section>
 
             <!-- Card: Source Intelligence -->
-            <section class="bg-primary/5 border border-primary/10 rounded-lg p-6">
-                <h4 class="text-sm font-bold text-primary mb-6 flex items-center gap-2">
-                    <span class="material-symbols-outlined text-sm">travel_explore</span>Source Intelligence
+            <section class="ovs-card p-6">
+                <h4 class="ovs-card__title mb-6 flex items-center gap-2">
+                    <span class="material-symbols-outlined text-[18px] text-primary">travel_explore</span>Source Intelligence
                 </h4>
                 <div class="space-y-3">
                     <div class="flex justify-between items-center text-xs border-b border-primary/10 pb-2">
@@ -369,14 +365,14 @@
                     </div>
                 </div>
                 <div class="mt-4 w-full h-20 bg-primary/10 rounded-lg flex items-center justify-center border border-primary/10">
-                    <span class="text-[10px] font-bold uppercase tracking-widest text-primary/60">Map View Unavailable</span>
+                    <span class="ovs-kicker">Map View Unavailable</span>
                 </div>
             </section>
 
             <!-- Card: Endpoint Health -->
-            <section id="endpoint-health-card" class="bg-primary/5 border border-primary/10 rounded-lg p-6">
-                <h4 class="text-sm font-bold text-primary mb-6 flex items-center gap-2">
-                    <span class="material-symbols-outlined text-sm">monitor_heart</span>Endpoint Health
+            <section id="endpoint-health-card" class="ovs-card p-6">
+                <h4 class="ovs-card__title mb-6 flex items-center gap-2">
+                    <span class="material-symbols-outlined text-[18px] text-primary">monitor_heart</span>Endpoint Health
                 </h4>
                 <div id="health-data" class="space-y-4"></div>
                 <div id="health-unavailable" class="hidden text-sm text-slate-500 text-center py-4">
@@ -395,7 +391,7 @@
         <span class="material-symbols-outlined text-5xl text-severity-critical">error</span>
         <p class="text-lg font-bold">Failed to load investigation data</p>
         <p id="inv-error-msg" class="text-sm text-slate-400"></p>
-        <a href="/alerts" class="mt-2 px-4 py-2 bg-primary text-white rounded-lg text-sm font-bold hover:bg-primary/80">
+        <a href="/alerts" class="ovs-btn ovs-btn--primary ovs-btn--sm mt-2">
             Return to Alerts
         </a>
     </div>
@@ -891,7 +887,7 @@ function renderHealth(health) {
     metrics.forEach(m => {
         dataEl.innerHTML += `
         <div>
-            <div class="flex justify-between text-[10px] font-bold mb-1 uppercase">
+            <div class="text-xs font-medium text-text-dim flex justify-between mb-1">
                 <span>${_esc(m.label)}</span>
                 <span class="${m.value > 80 ? 'text-severity-critical' : 'text-primary'}">${_esc(String(m.value))}%</span>
             </div>
@@ -1074,12 +1070,12 @@ async function loadSOAR(alertId) {
                     </span>
                 </div>
                 <div class="grid grid-cols-2 gap-x-6 gap-y-2 text-[11px]">
-                    <div><span class="text-slate-500 uppercase text-[9px] font-bold">Action</span><p class="text-slate-200 mt-0.5">${_esc(a.name)}</p></div>
-                    <div><span class="text-slate-500 uppercase text-[9px] font-bold">Type</span><p class="text-slate-300 mt-0.5 font-mono">${_esc(a.type)}</p></div>
-                    <div><span class="text-slate-500 uppercase text-[9px] font-bold">Target Field</span><p class="text-slate-300 mt-0.5 font-mono">${_esc(a.target_field || '—')}</p></div>
-                    <div><span class="text-slate-500 uppercase text-[9px] font-bold">Resolved Target</span><p class="text-emerald-400 mt-0.5 font-mono font-bold">${_esc(r.resolved_target || '—')}</p></div>
-                    <div><span class="text-slate-500 uppercase text-[9px] font-bold">Requires Approval</span><p class="mt-0.5">${a.requires_approval ? '<span class="text-amber-400 font-bold">Yes</span>' : '<span class="text-slate-400">No</span>'}</p></div>
-                    <div><span class="text-slate-500 uppercase text-[9px] font-bold">Impact</span><p class="text-slate-400 mt-0.5">No real system change</p></div>
+                    <div><span class="text-xs font-medium text-text-dim">Action</span><p class="text-slate-200 mt-0.5">${_esc(a.name)}</p></div>
+                    <div><span class="text-xs font-medium text-text-dim">Type</span><p class="text-slate-300 mt-0.5 font-mono">${_esc(a.type)}</p></div>
+                    <div><span class="text-xs font-medium text-text-dim">Target Field</span><p class="text-slate-300 mt-0.5 font-mono">${_esc(a.target_field || '—')}</p></div>
+                    <div><span class="text-xs font-medium text-text-dim">Resolved Target</span><p class="text-emerald-400 mt-0.5 font-mono font-bold">${_esc(r.resolved_target || '—')}</p></div>
+                    <div><span class="text-xs font-medium text-text-dim">Requires Approval</span><p class="mt-0.5">${a.requires_approval ? '<span class="text-amber-400 font-bold">Yes</span>' : '<span class="text-slate-400">No</span>'}</p></div>
+                    <div><span class="text-xs font-medium text-text-dim">Impact</span><p class="text-slate-400 mt-0.5">No real system change</p></div>
                 </div>
                 <p class="text-[11px] text-slate-400 italic">${_esc(a.description || '')}</p>
                 ${actionWidget}
@@ -1124,7 +1120,7 @@ function renderSOARHistory(history) {
                        Approve
                    </button>
                    <button onclick="rejectSOARAction(${h.execution_id})"
-                       class="px-2 py-1 rounded text-[10px] font-bold bg-slate-500/20 text-slate-400 border border-slate-500/30 hover:bg-slate-500/40 transition-colors">
+                       class="ovs-btn ovs-btn--sm bg-slate-500/20 border-slate-500/30 hover:bg-slate-500/40">
                        Reject
                    </button>
                </td>`;
@@ -1285,33 +1281,33 @@ function renderAITriage(triage) {
 
     const resultEl = document.getElementById('ai-triage-result');
     resultEl.innerHTML = `
-        <p class="text-slate-400 text-[10px] uppercase font-bold">AI Summary</p>
+        <p class="text-xs font-medium text-text-dim">AI Summary</p>
         <p class="text-sm text-slate-200">${_esc(triage.summary || '')}</p>
 
         <div class="grid grid-cols-3 gap-3 mt-2">
             <div class="bg-black/20 rounded-lg p-3 border border-white/5 text-center">
-                <p class="text-[10px] text-slate-500 uppercase font-bold mb-1">Priority</p>
+                <p class="text-xs font-medium text-text-dim mb-1">Priority</p>
                 <span class="px-2 py-0.5 rounded text-[11px] font-bold border ${priorityColor} uppercase">${_esc(triage.priority || 'N/A')}</span>
             </div>
             <div class="bg-black/20 rounded-lg p-3 border border-white/5 text-center">
-                <p class="text-[10px] text-slate-500 uppercase font-bold mb-1">Confidence</p>
+                <p class="text-xs font-medium text-text-dim mb-1">Confidence</p>
                 <span class="text-xs font-bold text-slate-200 capitalize">${_esc(triage.confidence || 'N/A')}</span>
             </div>
             <div class="bg-black/20 rounded-lg p-3 border border-white/5 text-center">
-                <p class="text-[10px] text-slate-500 uppercase font-bold mb-1">False Positive</p>
+                <p class="text-xs font-medium text-text-dim mb-1">False Positive</p>
                 <span class="text-xs font-bold text-slate-200 capitalize">${_esc(triage.false_positive_likelihood || 'N/A')}</span>
             </div>
         </div>
 
         ${keyReasonsHTML ? `
         <div>
-            <p class="text-slate-400 text-[10px] uppercase font-bold mb-2">Key Reasons</p>
+            <p class="text-xs font-medium text-text-dim mb-2">Key Reasons</p>
             <ul class="space-y-1 text-xs text-slate-300">${keyReasonsHTML}</ul>
         </div>` : ''}
 
         ${nextStepsHTML ? `
         <div>
-            <p class="text-slate-400 text-[10px] uppercase font-bold mb-2">Recommended Next Steps</p>
+            <p class="text-xs font-medium text-text-dim mb-2">Recommended Next Steps</p>
             <ol class="space-y-1 text-xs text-slate-300">${nextStepsHTML}</ol>
         </div>` : ''}
 

@@ -15,7 +15,7 @@
 
     <!-- Summary Cards -->
     <div class="grid grid-cols-2 md:grid-cols-5 gap-3">
-        <a href="/soar/history" class="flex flex-col gap-1 p-4 rounded-lg border border-slate-200 dark:border-line bg-white dark:bg-card-dark hover:border-primary/30 transition-colors">
+        <a href="/soar/history" class="ovs-card flex flex-col gap-1 p-4 hover:border-primary/30 transition-colors">
             <span class="text-xs text-slate-500 dark:text-slate-400 font-medium">Total Executions</span>
             <span class="text-[21px] font-semibold tabular-nums text-slate-900 dark:text-slate-50">{{ summary.total }}</span>
         </a>
@@ -38,10 +38,10 @@
     </div>
 
     <!-- Filters -->
-    <form method="get" action="/soar/history" class="flex flex-wrap gap-3 items-end p-4 rounded-lg border border-slate-200 dark:border-line bg-white dark:bg-card-dark">
+    <form method="get" action="/soar/history" class="ovs-card flex flex-wrap gap-3 items-end p-4">
         <div class="flex flex-col gap-1">
-            <label class="text-[11px] font-mono font-medium text-slate-500 dark:text-text-dim uppercase tracking-[0.12em]">Status</label>
-            <select name="status" class="bg-slate-100 dark:bg-background-dark border-none rounded-lg px-3 py-1.5 text-sm text-slate-900 dark:text-slate-200 focus:ring-1 focus:ring-primary">
+            <label class="text-xs font-medium text-text-dim">Status</label>
+            <select name="status" class="ovs-input">
                 <option value="">All</option>
                 <option value="pending_approval" {% if filters.status == 'pending_approval' %}selected{% endif %}>Pending Approval</option>
                 <option value="executed" {% if filters.status == 'executed' %}selected{% endif %}>Executed</option>
@@ -51,8 +51,8 @@
             </select>
         </div>
         <div class="flex flex-col gap-1">
-            <label class="text-[11px] font-mono font-medium text-slate-500 dark:text-text-dim uppercase tracking-[0.12em]">Mode</label>
-            <select name="mode" class="bg-slate-100 dark:bg-background-dark border-none rounded-lg px-3 py-1.5 text-sm text-slate-900 dark:text-slate-200 focus:ring-1 focus:ring-primary">
+            <label class="text-xs font-medium text-text-dim">Mode</label>
+            <select name="mode" class="ovs-input">
                 <option value="">All</option>
                 {% for m in filter_options.modes %}
                 <option value="{{ m }}" {% if filters.mode == m %}selected{% endif %}>{{ m }}</option>
@@ -60,8 +60,8 @@
             </select>
         </div>
         <div class="flex flex-col gap-1">
-            <label class="text-[11px] font-mono font-medium text-slate-500 dark:text-text-dim uppercase tracking-[0.12em]">Action Type</label>
-            <select name="action_type" class="bg-slate-100 dark:bg-background-dark border-none rounded-lg px-3 py-1.5 text-sm text-slate-900 dark:text-slate-200 focus:ring-1 focus:ring-primary">
+            <label class="text-xs font-medium text-text-dim">Action Type</label>
+            <select name="action_type" class="ovs-input">
                 <option value="">All</option>
                 {% for t in filter_options.action_types %}
                 <option value="{{ t }}" {% if filters.action_type == t %}selected{% endif %}>{{ t }}</option>
@@ -69,28 +69,28 @@
             </select>
         </div>
         <div class="flex flex-col gap-1">
-            <label class="text-[11px] font-mono font-medium text-slate-500 dark:text-text-dim uppercase tracking-[0.12em]">Alert ID</label>
+            <label class="text-xs font-medium text-text-dim">Alert ID</label>
             <input type="number" name="alert_id" value="{{ filters.alert_id }}" placeholder="e.g. 42"
-                class="bg-slate-100 dark:bg-background-dark border-none rounded-lg px-3 py-1.5 text-sm text-slate-900 dark:text-slate-200 focus:ring-1 focus:ring-primary w-28" />
+                class="ovs-input w-28" />
         </div>
         <div class="flex gap-2">
             <button type="submit"
-                class="px-4 py-1.5 rounded-lg bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors">
+                class="ovs-btn ovs-btn--primary ovs-btn--sm">
                 Apply
             </button>
             <a href="/soar/history"
-                class="px-4 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-300 text-sm font-semibold hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors">
+                class="ovs-btn ovs-btn--sm">
                 Reset
             </a>
         </div>
     </form>
 
     <!-- Table -->
-    <div class="rounded-lg border border-slate-200 dark:border-line bg-white dark:bg-card-dark overflow-hidden">
+    <div class="ovs-card overflow-hidden">
         <div class="overflow-x-auto">
             <table class="w-full text-sm">
-                <thead>
-                    <tr class="border-b border-slate-200 dark:border-primary/10 bg-slate-100 dark:bg-elev">
+                <thead class="ovs-thead">
+                    <tr>
                         <th class="px-4 py-3 text-left text-[10.5px] font-mono font-medium text-slate-500 dark:text-text-dim uppercase tracking-[0.12em] whitespace-nowrap">Time</th>
                         <th class="px-4 py-3 text-left text-[10.5px] font-mono font-medium text-slate-500 dark:text-text-dim uppercase tracking-[0.12em] whitespace-nowrap">Alert</th>
                         <th class="px-4 py-3 text-left text-[10.5px] font-mono font-medium text-slate-500 dark:text-text-dim uppercase tracking-[0.12em] whitespace-nowrap">Playbook</th>
@@ -211,7 +211,7 @@
                                 Approve
                             </button>
                             <button onclick="rejectExecution({{ r.id }}, {{ r.alert_id }})"
-                                class="px-2 py-1 rounded text-[10px] font-bold bg-slate-500/20 text-slate-400 border border-slate-500/30 hover:bg-slate-500/40 transition-colors">
+                                class="ovs-btn ovs-btn--sm bg-slate-500/20 border-slate-500/30 hover:bg-slate-500/40">
                                 Reject
                             </button>
                             {% else %}

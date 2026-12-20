@@ -17,13 +17,13 @@
     </div>
 
     {% if env_accounts %}
-    <div class="rounded-xl bg-slate-100 dark:bg-card-dark border border-slate-200 dark:border-primary/5 p-4">
-        <p class="text-[10px] font-mono font-bold text-slate-500 uppercase tracking-widest mb-2">Environment bootstrap accounts</p>
+    <div class="ovs-card p-4">
+        <p class="text-xs font-medium text-text-dim mb-2">Environment bootstrap accounts</p>
         <div class="flex flex-wrap gap-2">
             {% for acc in env_accounts %}
             <span class="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-xs">
                 <span class="font-medium">{{ acc.username }}</span>
-                <span class="font-mono text-[10px] font-bold uppercase text-slate-500">{{ acc.role }}</span>
+                <span class="text-xs font-medium text-text-dim">{{ acc.role }}</span>
                 <span class="text-[10px] text-slate-500">· managed via api/.env</span>
             </span>
             {% endfor %}
@@ -33,35 +33,35 @@
     {% endif %}
 
     <!-- Add user -->
-    <div class="rounded-xl bg-slate-100 dark:bg-card-dark border border-slate-200 dark:border-primary/5 p-4">
-        <p class="text-[10px] font-mono font-bold text-slate-500 uppercase tracking-widest mb-3">Add user</p>
+    <div class="ovs-card p-4">
+        <p class="text-xs font-medium text-text-dim mb-3">Add user</p>
         <div class="flex flex-wrap items-end gap-3">
             <label class="flex flex-col gap-1">
-                <span class="text-[10px] font-bold text-slate-500 uppercase">Username</span>
+                <span class="text-xs font-medium text-text-dim">Username</span>
                 <input id="u-name" type="text" autocomplete="off"
-                    class="w-44 bg-white dark:bg-background-dark border border-slate-200 dark:border-slate-700/60 rounded-lg px-2.5 py-1.5 text-xs focus:ring-1 focus:ring-primary" />
+                    class="ovs-input w-44" />
             </label>
             <label class="flex flex-col gap-1">
-                <span class="text-[10px] font-bold text-slate-500 uppercase">Password (min 12 chars)</span>
+                <span class="text-xs font-medium text-text-dim">Password (min 12 chars)</span>
                 <input id="u-pass" type="password" autocomplete="new-password"
-                    class="w-52 bg-white dark:bg-background-dark border border-slate-200 dark:border-slate-700/60 rounded-lg px-2.5 py-1.5 text-xs focus:ring-1 focus:ring-primary" />
+                    class="ovs-input w-52" />
             </label>
             <label class="flex flex-col gap-1">
-                <span class="text-[10px] font-bold text-slate-500 uppercase">Role</span>
-                <select id="u-role" class="bg-white dark:bg-background-dark border border-slate-200 dark:border-slate-700/60 rounded-lg px-2 py-1.5 text-xs">
+                <span class="text-xs font-medium text-text-dim">Role</span>
+                <select id="u-role" class="ovs-input">
                     {% for r in roles %}<option value="{{ r }}" {% if r == 'analyst' %}selected{% endif %}>{{ r }}</option>{% endfor %}
                 </select>
             </label>
-            <button id="btn-add" class="px-4 py-1.5 rounded-lg text-xs font-bold bg-primary text-white hover:bg-primary/90 transition-all">Add user</button>
+            <button id="btn-add" class="ovs-btn ovs-btn--primary ovs-btn--sm">Add user</button>
         </div>
         <p id="form-msg" class="hidden text-xs mt-2"></p>
     </div>
 
     <!-- Users table -->
-    <div class="rounded-xl bg-slate-100 dark:bg-card-dark border border-slate-200 dark:border-primary/5 overflow-hidden">
+    <div class="ovs-card overflow-hidden">
         <div class="overflow-x-auto">
             <table class="w-full min-w-[640px] text-left">
-                <thead class="bg-slate-200/60 dark:bg-background-dark/60">
+                <thead class="ovs-thead">
                     <tr class="text-[10px] font-mono font-bold text-slate-500 uppercase tracking-widest">
                         <th class="px-4 py-2.5">Username</th>
                         <th class="px-4 py-2.5 w-36">Role</th>

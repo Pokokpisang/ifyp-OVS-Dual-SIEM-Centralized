@@ -157,3 +157,22 @@ a.ovs-link, .ovs-link { color: var(--ovs-link); text-decoration: underline; text
   background: var(--ovs-surface-2); color: var(--ovs-text); font-family: var(--ovs-font-head); font-size: .74rem; font-weight: 800;
 }
 .ovs-logo { height: 28px; width: auto; }
+
+/* ---------- Hooks for pages that keep their Tailwind table/heading markup ---------- */
+/* Header cells: sentence case, muted, hairline — beats the old uppercase utilities (0,1,1 > 0,1,0). */
+.ovs-thead { background: transparent; }
+.ovs-thead th {
+  font-family: var(--ovs-font-body); font-size: .76rem; font-weight: 500; letter-spacing: normal;
+  text-transform: none; color: var(--ovs-muted); border-bottom: 1px solid var(--ovs-line); white-space: nowrap;
+}
+:is(h1, h2, h3).font-bold, :is(h1, h2, h3).font-semibold { font-weight: 800; }
+/* Component display rules must not beat Tailwind's visibility utilities. */
+.hidden:is(.ovs-btn, .ovs-card, .ovs-tag, .ovs-input, .ovs-nav) { display: none; }
+textarea.ovs-input { padding: 8px 10px; min-height: 80px; }
+input.ovs-input, textarea.ovs-input { font-family: inherit; }
+.ovs-btn--danger { background: var(--ovs-danger); color: var(--ovs-on-brand); font-weight: 600; box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--ovs-danger) 70%, #000); }
+.ovs-btn--danger:hover { background: color-mix(in srgb, var(--ovs-danger) 85%, #fff); }
+.ovs-btn--danger-text { color: var(--ovs-danger); }
+/* Notched inputs form their own stacking layer; keep inline field icons above them. */
+.relative > .absolute.material-symbols-outlined, .relative > .absolute > .material-symbols-outlined { z-index: 1; }
+a.ovs-card:hover { --ovs-card-edge: color-mix(in srgb, var(--ovs-brand) 45%, var(--ovs-line-2)); }

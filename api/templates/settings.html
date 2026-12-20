@@ -68,8 +68,8 @@
             </div>
         </div>
         <div class="flex items-center gap-3">
-            <button onclick="saveSetting()" class="px-5 py-2 rounded-lg bg-primary text-white text-xs font-bold hover:bg-primary/90 transition-colors">Save mode</button>
-            <button onclick="resetToManual()" class="px-5 py-2 rounded-lg border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-300 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors">Reset to Manual</button>
+            <button onclick="saveSetting()" class="ovs-btn ovs-btn--primary ovs-btn--sm">Save mode</button>
+            <button onclick="resetToManual()" class="ovs-btn ovs-btn--sm">Reset to Manual</button>
         </div>
     </section>
 
@@ -77,10 +77,10 @@
     <section id="health" class="space-y-3">
         <h2 class="text-sm font-bold">System health rules</h2>
         <p class="text-xs text-slate-500 dark:text-slate-400">Threshold-based metric monitoring. Alerts from these rules flow through notification channels like any other alert.</p>
-        <div class="rounded-xl bg-slate-100 dark:bg-card-dark border border-slate-200 dark:border-primary/5 overflow-hidden">
+        <div class="ovs-card overflow-hidden">
             <div class="overflow-x-auto">
                 <table class="w-full min-w-[640px] text-left">
-                    <thead class="bg-slate-200/60 dark:bg-background-dark/60">
+                    <thead class="ovs-thead">
                         <tr class="text-[10px] font-mono font-bold text-slate-500 uppercase tracking-widest">
                             <th class="px-4 py-2.5">Rule</th>
                             <th class="px-4 py-2.5 w-24">Metric</th>
@@ -95,7 +95,7 @@
                         {% for rule in rules %}
                         <tr>
                             <td class="px-4 py-2.5 font-medium">{{ rule.rule_name }}</td>
-                            <td class="px-4 py-2.5"><span class="font-mono text-[10px] font-bold uppercase">{{ rule.metric_name }}</span></td>
+                            <td class="px-4 py-2.5"><span class="text-xs font-medium text-text-dim">{{ rule.metric_name }}</span></td>
                             <td class="px-4 py-2.5 font-mono" id="threshold-{{ rule.rule_id }}">{{ rule.operator }} {{ rule.threshold_value }}{% if rule.metric_name in ['cpu', 'ram'] %}%{% else %} B/s{% endif %}</td>
                             <td class="px-4 py-2.5">
                                 <span class="inline-flex px-1.5 py-0.5 rounded border font-mono text-[10px] font-bold
@@ -127,7 +127,7 @@
     <!-- ============ Agent monitoring ============ -->
     <section id="agents" class="space-y-3">
         <h2 class="text-sm font-bold">Agent monitoring</h2>
-        <div class="rounded-xl bg-slate-100 dark:bg-card-dark border border-slate-200 dark:border-primary/5 p-4 text-xs space-y-1">
+        <div class="ovs-card p-4 text-xs space-y-1">
             <p>Dead-silence threshold: <span class="font-mono font-bold">{{ silence_threshold_minutes }} minutes</span> without a heartbeat → agent marked offline and a HIGH alert fires (once per outage).</p>
             <p class="text-slate-500">Configured via <code class="font-mono">AGENT_SILENCE_THRESHOLD_MINUTES</code> in <code class="font-mono">api/.env</code> — restart the API to apply.</p>
         </div>
@@ -148,7 +148,7 @@
             <span><strong>Sweep disabled</strong> (<code class="font-mono">RETENTION_ENABLED=false</code>) — logs and metrics currently grow unbounded.</span>
         </div>
         {% endif %}
-        <div class="rounded-xl bg-slate-100 dark:bg-card-dark border border-slate-200 dark:border-primary/5 p-4 text-xs space-y-1">
+        <div class="ovs-card p-4 text-xs space-y-1">
             <p>Log retention: <span class="font-mono font-bold">{{ retention.log_days if retention.log_days else 'unlimited' }}</span>{% if retention.log_days %} days{% endif %} <span class="text-slate-500">(<code class="font-mono">LOG_RETENTION_DAYS</code>{% if not retention.log_days %} unset{% endif %})</span></p>
             <p>Metrics retention: <span class="font-mono font-bold">{{ retention.metrics_days if retention.metrics_days else 'unlimited' }}</span>{% if retention.metrics_days %} days{% endif %} <span class="text-slate-500">(<code class="font-mono">METRICS_RETENTION_DAYS</code>{% if not retention.metrics_days %} unset{% endif %})</span></p>
             <p>Network event retention: <span class="font-mono font-bold">{{ retention.network_event_days if retention.network_event_days else 'unlimited' }}</span>{% if retention.network_event_days %} days{% endif %} <span class="text-slate-500">(<code class="font-mono">NETWORK_EVENT_RETENTION_DAYS</code>{% if not retention.network_event_days %} unset{% endif %})</span></p>
@@ -160,7 +160,7 @@
     <!-- ============ Sessions & integrations ============ -->
     <section id="system" class="space-y-3">
         <h2 class="text-sm font-bold">Sessions & integrations</h2>
-        <div class="rounded-xl bg-slate-100 dark:bg-card-dark border border-slate-200 dark:border-primary/5 p-4 text-xs space-y-2">
+        <div class="ovs-card p-4 text-xs space-y-2">
             <p>Dashboard session lifetime: <span class="font-mono font-bold">{{ session_max_age_hours }}h</span> <span class="text-slate-500">(<code class="font-mono">SESSION_MAX_AGE_SECONDS</code>; sessions are server-side and revocable from <a href="/settings/users" class="text-primary hover:underline">Users &amp; RBAC</a>)</span></p>
             <p>Email notifications (SMTP):
                 {% if smtp_configured %}<span class="font-bold text-emerald-400">configured</span>{% else %}<span class="font-bold text-amber-400">not configured</span>{% endif %}

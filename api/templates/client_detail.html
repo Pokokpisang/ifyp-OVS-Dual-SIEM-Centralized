@@ -11,29 +11,29 @@
 <div class="p-4 lg:p-8 space-y-4 max-w-[1400px]">
 
     <!-- Summary card -->
-    <div class="rounded-xl bg-slate-100 dark:bg-card-dark border border-slate-200 dark:border-primary/5 grid grid-cols-2 md:grid-cols-5 divide-x divide-slate-200 dark:divide-slate-700/40">
+    <div class="ovs-card grid grid-cols-2 md:grid-cols-5 divide-x divide-slate-200 dark:divide-slate-700/40">
         <div class="p-4 flex flex-col gap-1">
-            <span class="text-[10px] font-mono font-bold text-slate-500 uppercase tracking-widest">Status</span>
+            <span class="text-xs font-medium text-text-dim">Status</span>
             <span class="text-sm font-bold {% if client.status == 'active' %}text-emerald-400{% elif client.status == 'trial' %}text-sky-400{% else %}text-slate-400{% endif %}">{{ client.status|upper }}</span>
             <span class="text-[10px] text-slate-500">{{ client.org_type }}</span>
         </div>
         <div class="p-4 flex flex-col gap-1">
-            <span class="text-[10px] font-mono font-bold text-slate-500 uppercase tracking-widest">Agents</span>
+            <span class="text-xs font-medium text-text-dim">Agents</span>
             <span class="text-xl font-bold tabular-nums">{{ client.agents_total }}</span>
             <span class="text-[10px] text-slate-500">{{ client.agents_online }} online · {{ client.agents_offline }} offline</span>
         </div>
         <div class="p-4 flex flex-col gap-1">
-            <span class="text-[10px] font-mono font-bold text-slate-500 uppercase tracking-widest">Open alerts</span>
+            <span class="text-xs font-medium text-text-dim">Open alerts</span>
             <span class="text-xl font-bold tabular-nums {% if client.open_alerts %}text-red-400{% endif %}">{{ client.open_alerts }}</span>
             <span class="text-[10px] text-slate-500">unread, tenant-scoped</span>
         </div>
         <div class="p-4 flex flex-col gap-1">
-            <span class="text-[10px] font-mono font-bold text-slate-500 uppercase tracking-widest">Contact</span>
+            <span class="text-xs font-medium text-text-dim">Contact</span>
             <span class="text-sm font-medium truncate">{{ client.contact_name or '—' }}</span>
             <span class="text-[10px] text-slate-500 font-mono truncate">{{ client.contact_email or '' }}</span>
         </div>
         <div class="p-4 flex flex-col gap-1">
-            <span class="text-[10px] font-mono font-bold text-slate-500 uppercase tracking-widest">Portal API key</span>
+            <span class="text-xs font-medium text-text-dim">Portal API key</span>
             <span class="text-sm font-bold {% if client.api_key_set %}text-emerald-400{% else %}text-slate-400{% endif %}">{{ 'ISSUED' if client.api_key_set else 'NOT ISSUED' }}</span>
             <span class="text-[10px] text-slate-500">{% if client.api_key_rotated_at %}rotated {{ client.api_key_rotated_at }}{% else %}portal cannot connect yet{% endif %}</span>
         </div>
@@ -41,15 +41,15 @@
 
     {% if is_admin %}
     <!-- Admin actions -->
-    <div class="rounded-xl bg-slate-100 dark:bg-card-dark border border-slate-200 dark:border-primary/5 p-4 flex flex-wrap items-center gap-3">
-        <span class="text-[10px] font-mono font-bold text-slate-500 uppercase tracking-widest">Admin</span>
-        <button id="btn-issue-key" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-primary text-white hover:bg-primary/90 transition-all">
+    <div class="ovs-card p-4 flex flex-wrap items-center gap-3">
+        <span class="text-xs font-medium text-text-dim">Admin</span>
+        <button id="btn-issue-key" class="ovs-btn ovs-btn--primary ovs-btn--sm">
             {{ 'Rotate portal key' if client.api_key_set else 'Issue portal key' }}
         </button>
         {% if client.api_key_set %}
         <button id="btn-revoke-key" class="px-3 py-1.5 rounded-lg text-xs font-bold border border-amber-500/40 text-amber-400 hover:bg-amber-500/10 transition-colors">Revoke key</button>
         {% endif %}
-        <select id="status-select" class="bg-white dark:bg-background-dark border border-slate-200 dark:border-slate-700/60 rounded-lg px-2 py-1.5 text-xs">
+        <select id="status-select" class="ovs-input">
             {% for s in statuses %}<option {% if s == client.status %}selected{% endif %}>{{ s }}</option>{% endfor %}
         </select>
         <div class="flex-1"></div>
@@ -69,17 +69,17 @@
             <h2 class="text-sm font-bold">Assigned agents</h2>
             {% if is_admin and unassigned_agents %}
             <div class="flex items-center gap-2">
-                <select id="assign-select" class="bg-white dark:bg-background-dark border border-slate-200 dark:border-slate-700/60 rounded-lg px-2 py-1.5 text-xs max-w-[240px]">
+                <select id="assign-select" class="ovs-input max-w-[240px]">
                     {% for a in unassigned_agents %}<option value="{{ a.agent_id }}">{{ a.agent_name }}</option>{% endfor %}
                 </select>
-                <button id="btn-assign" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-primary text-white hover:bg-primary/90 transition-all">Assign agent</button>
+                <button id="btn-assign" class="ovs-btn ovs-btn--primary ovs-btn--sm">Assign agent</button>
             </div>
             {% endif %}
         </div>
-        <div class="rounded-xl bg-slate-100 dark:bg-card-dark border border-slate-200 dark:border-primary/5 overflow-hidden">
+        <div class="ovs-card overflow-hidden">
             <div class="overflow-x-auto">
                 <table class="w-full min-w-[640px] text-left">
-                    <thead class="bg-slate-200/60 dark:bg-background-dark/60">
+                    <thead class="ovs-thead">
                         <tr class="text-[10px] font-mono font-bold text-slate-500 uppercase tracking-widest">
                             <th class="px-4 py-2.5">Agent</th>
                             <th class="px-4 py-2.5">Host / IP</th>
@@ -120,9 +120,9 @@
     <!-- Recent tenant-scoped alerts -->
     <div>
         <h2 class="text-sm font-bold mb-2">Recent alerts (tenant-scoped)</h2>
-        <div class="rounded-xl bg-slate-100 dark:bg-card-dark border border-slate-200 dark:border-primary/5 overflow-hidden">
+        <div class="ovs-card overflow-hidden">
             <table class="w-full min-w-[640px] text-left">
-                <thead class="bg-slate-200/60 dark:bg-background-dark/60">
+                <thead class="ovs-thead">
                     <tr class="text-[10px] font-mono font-bold text-slate-500 uppercase tracking-widest">
                         <th class="px-4 py-2.5 w-40">Time</th>
                         <th class="px-4 py-2.5 w-24">Severity</th>

@@ -8,7 +8,7 @@
     <span class="material-symbols-outlined text-[12px]">lock</span>Read-only
 </span>
 <a id="export-btn" href="/api/audit/export.csv"
-    class="inline-flex items-center gap-1.5 bg-primary hover:bg-primary/90 text-white px-3.5 py-1.5 rounded-lg font-bold text-xs transition-all">
+    class="ovs-btn ovs-btn--primary ovs-btn--sm inline-flex items-center gap-1.5">
     <span class="material-symbols-outlined text-[15px]">download</span>Export
 </a>
 {% endblock %}
@@ -22,7 +22,7 @@
     </div>
 
     <!-- KPI row -->
-    <div class="rounded-xl bg-slate-100 dark:bg-card-dark border border-slate-200 dark:border-primary/5 grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 divide-x divide-y xl:divide-y-0 divide-slate-200 dark:divide-slate-700/40">
+    <div class="ovs-card grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 divide-x divide-y xl:divide-y-0 divide-slate-200 dark:divide-slate-700/40">
         {% for key, label, cls in [
             ('total_events', 'Total events', 'text-primary'),
             ('failed_logins', 'Failed logins', 'text-red-400'),
@@ -32,7 +32,7 @@
             ('ai_triage_requests', 'AI triage requests', 'text-cyan-400'),
         ] %}
         <div class="p-4 flex flex-col gap-1">
-            <span class="text-[10px] font-mono font-bold text-slate-500 uppercase tracking-widest">{{ label }}</span>
+            <span class="text-xs font-medium text-text-dim">{{ label }}</span>
             <span class="text-xl font-bold tracking-tight tabular-nums {{ cls }}" id="kpi-{{ key }}">—</span>
             <span class="text-[10px] text-slate-500" data-kpi-range>Last 24 hours</span>
         </div>
@@ -40,28 +40,28 @@
     </div>
 
     <!-- Filter row 1: search + category chips -->
-    <div class="rounded-xl bg-slate-100 dark:bg-card-dark border border-slate-200 dark:border-primary/5 p-3 flex flex-wrap items-center gap-2">
+    <div class="ovs-card p-3 flex flex-wrap items-center gap-2">
         <div class="relative w-72 max-w-full">
             <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-[18px]">search</span>
             <input id="f-q" type="text" placeholder="Search actor, action, object, details…"
-                class="w-full bg-white dark:bg-background-dark border border-slate-200 dark:border-slate-700/60 rounded-lg pl-9 pr-3 py-1.5 text-xs focus:ring-1 focus:ring-primary focus:border-primary" />
+                class="ovs-input w-full pl-9 pr-3" />
         </div>
-        <span class="text-[10px] font-mono font-bold text-slate-500 uppercase tracking-widest ml-2">Action</span>
+        <span class="text-xs font-medium text-text-dim ml-2">Action</span>
         <div id="category-chips" class="flex flex-wrap gap-1.5">
             {% for cat in ['All', 'Authentication', 'SOAR', 'Alert', 'Agent', 'AI Triage', 'System'] %}
             <button data-cat="{{ '' if cat == 'All' else cat }}"
-                class="cat-chip px-2.5 py-1 rounded-lg text-[11px] font-medium border transition-colors {% if cat == 'All' %}bg-primary text-white border-primary{% else %}border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-primary hover:text-primary{% endif %}">{{ cat }}</button>
+                class="ovs-btn ovs-btn--sm cat-chip {% if cat == 'All' %}bg-primary border-primary{% else %}border-slate-300 hover:text-primary{% endif %}">{{ cat }}</button>
             {% endfor %}
         </div>
     </div>
 
     <!-- Filter row 2: selects -->
-    <div class="rounded-xl bg-slate-100 dark:bg-card-dark border border-slate-200 dark:border-primary/5 p-3 flex flex-wrap items-center gap-3">
+    <div class="ovs-card p-3 flex flex-wrap items-center gap-3">
         {% for id, label in [('f-range', 'Date range'), ('f-actor', 'Actor'), ('f-objtype', 'Object type')] %}
         <label class="flex items-center gap-2">
-            <span class="text-[10px] font-mono font-bold text-slate-500 uppercase tracking-widest">{{ label }}</span>
+            <span class="text-xs font-medium text-text-dim">{{ label }}</span>
             <select id="{{ id }}"
-                class="bg-white dark:bg-background-dark border border-slate-200 dark:border-slate-700/60 rounded-lg px-2 py-1.5 text-xs focus:ring-1 focus:ring-primary">
+                class="ovs-input">
                 {% if id == 'f-range' %}
                 <option value="24h">Last 24 hours</option>
                 <option value="7d">Last 7 days</option>
@@ -74,13 +74,13 @@
         </label>
         {% endfor %}
         <label class="flex items-center gap-2">
-            <span class="text-[10px] font-mono font-bold text-slate-500 uppercase tracking-widest">Object id</span>
+            <span class="text-xs font-medium text-text-dim">Object id</span>
             <input id="f-objid" type="text"
-                class="w-24 bg-white dark:bg-background-dark border border-slate-200 dark:border-slate-700/60 rounded-lg px-2 py-1.5 text-xs font-mono focus:ring-1 focus:ring-primary" />
+                class="ovs-input w-24 font-mono" />
         </label>
         <div class="flex-1"></div>
-        <button id="btn-reset" class="px-3 py-1.5 rounded-lg text-xs font-bold border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-primary hover:text-primary transition-colors">Reset</button>
-        <button id="btn-apply" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-primary text-white hover:bg-primary/90 transition-all">Apply filters</button>
+        <button id="btn-reset" class="ovs-btn ovs-btn--sm">Reset</button>
+        <button id="btn-apply" class="ovs-btn ovs-btn--primary ovs-btn--sm">Apply filters</button>
     </div>
 
     <!-- Read-only note -->
@@ -90,10 +90,10 @@
     </div>
 
     <!-- Table card -->
-    <div class="rounded-xl bg-slate-100 dark:bg-card-dark border border-slate-200 dark:border-primary/5 overflow-hidden">
+    <div class="ovs-card overflow-hidden">
         <div class="overflow-x-auto">
             <table class="w-full min-w-[720px] text-left">
-                <thead class="bg-slate-200/60 dark:bg-background-dark/60 sticky top-0">
+                <thead class="ovs-thead">
                     <tr class="text-[10px] font-mono font-bold text-slate-500 uppercase tracking-widest">
                         <th class="px-4 py-2.5 w-40">Time</th>
                         <th class="px-4 py-2.5 w-44">Actor</th>
@@ -110,7 +110,7 @@
             <span class="material-symbols-outlined text-[40px] text-slate-300 dark:text-slate-700">search_off</span>
             <p class="text-sm font-bold" id="empty-title">No matching audit activity</p>
             <p class="text-xs text-slate-500" id="empty-sub">No records match the current filters.</p>
-            <button id="btn-clear" class="mt-1 px-3 py-1.5 rounded-lg text-xs font-bold border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-primary hover:text-primary transition-colors">Clear filters</button>
+            <button id="btn-clear" class="ovs-btn ovs-btn--sm mt-1">Clear filters</button>
         </div>
         <div class="flex items-center justify-between px-4 py-2.5 border-t border-slate-200 dark:border-slate-700/40">
             <span class="text-[11px] font-mono text-slate-500" id="page-info">—</span>
@@ -133,11 +133,11 @@
     <div class="flex-1 overflow-y-auto p-5 space-y-5 text-xs">
         <div id="d-fields" class="divide-y divide-slate-200 dark:divide-slate-700/40"></div>
         <div>
-            <p class="text-[10px] font-mono font-bold text-slate-500 uppercase tracking-widest mb-2">Details</p>
+            <p class="text-xs font-medium text-text-dim mb-2">Details</p>
             <div id="d-details" class="rounded-lg border border-slate-200 dark:border-slate-700/40 overflow-hidden font-mono text-[11px]"></div>
         </div>
         <div id="d-related-wrap">
-            <p class="text-[10px] font-mono font-bold text-slate-500 uppercase tracking-widest mb-2">Related</p>
+            <p class="text-xs font-medium text-text-dim mb-2">Related</p>
             <div id="d-related" class="flex flex-wrap gap-2"></div>
         </div>
         <div class="flex items-center gap-2 text-[11px] text-slate-500 pt-2">
@@ -314,7 +314,7 @@
         document.getElementById('d-badges').innerHTML = actionBadge(ev) + resultBadge(ev) +
             (ev.sensitive ? `<span class="inline-flex px-1.5 py-0.5 rounded border font-mono text-[10px] font-bold text-amber-400 bg-amber-500/10 border-amber-500/20">Sensitive</span>` : '');
         const field = (label, html) =>
-            `<div class="flex gap-3 py-2"><span class="w-24 shrink-0 text-[10px] font-mono font-bold text-slate-500 uppercase tracking-widest pt-0.5">${label}</span><span>${html}</span></div>`;
+            `<div class="flex gap-3 py-2"><span class="text-xs font-medium text-text-dim w-24 shrink-0 pt-0.5">${label}</span><span>${html}</span></div>`;
         document.getElementById('d-fields').innerHTML =
             field('Time', `<span class="font-mono">${esc(ev.timestamp_utc)}</span>`) +
             field('Actor', actorCell(ev)) +
@@ -334,7 +334,7 @@
         const links = relatedLinks(ev);
         document.getElementById('d-related-wrap').style.display = links.length ? '' : 'none';
         document.getElementById('d-related').innerHTML = links.map(([label, href]) =>
-            `<a href="${href}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-bold border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-primary hover:text-primary transition-colors"><span class="material-symbols-outlined text-[13px]">open_in_new</span>${esc(label)}</a>`).join('');
+            `<a href="${href}" class="ovs-btn ovs-btn--sm inline-flex items-center gap-1.5"><span class="material-symbols-outlined text-[13px]">open_in_new</span>${esc(label)}</a>`).join('');
         document.getElementById('drawer').classList.remove('translate-x-full');
         document.getElementById('drawer-backdrop').classList.remove('hidden');
     }
