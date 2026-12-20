@@ -23,6 +23,7 @@ Line format (see scripts/netsec/README.md):
 `node`/`host`/`agent_id` are always taken from the authenticated agent, never
 from the line.
 """
+import calendar
 import ipaddress
 import json
 import logging
@@ -356,3 +357,114 @@ def per_agent_activity(db: Session) -> dict:
                               ban1.get(agent_id, 0), ev24.get(agent_id, 0)),
         }
     return out
+
+
+# ---------------------------------------------------------------------------
+# Traffic (from the count-only sampler) for the Network page
+# ---------------------------------------------------------------------------
+
+# A node whose newest sample is older than this is shown as "no recent sample"
+# rather than with stale numbers (the sampler writes every 5 minutes).
+TRAFFIC_FRESH_SECONDS = 15 * 60
+# Chart resolution cap per node, so 7 days of 5-minute samples stay light.
+TRAFFIC_MAX_POINTS = 288
+
+
+def build_traffic(db: Session, *, hours: int = 24, node: Optional[str] = None) -> dict:
+    """Inbound traffic to the watched (game) IPs, from `traffic_samples`.
+
+    One sample window holds one `ip`-scope row per watched IP; a node's total
+    for that window is the sum over its IPs. Returns per-node latest values,
+    the range peak, and a bucketed time series for the chart. Everything is
+    measured on the node by nftables counters; nothing here is estimated.
+    """
+    now = datetime.utcnow()
+    since = now - timedelta(hours=hours)
+    S = models.TrafficSample
+
+    q = db.query(S.node, S.agent_id, S.timestamp, S.dest_ip, S.pps_avg, S.pps_max,
+                 S.bps_avg, S.bps_max).filter(S.scope == "ip", S.timestamp >= since)
+    if node:
+        q = q.filter(S.node == node)
+
+    windows: dict = {}   # (node, ts) -> aggregate for one sample window
+    for n, agent_id, ts, ip, pps, pps_max, bps, bps_max in q.all():
+        w = windows.setdefault((n, ts), {"agent_id": agent_id, "pps": 0.0, "bps": 0.0,
+                                         "pps_max": 0.0, "bps_max": 0.0, "ips": set()})
+        w["pps"] += pps or 0.0
+        w["bps"] += bps or 0.0
+        w["pps_max"] = max(w["pps_max"], pps_max or 0.0)
+        w["bps_max"] = max(w["bps_max"], bps_max or 0.0)
+        if ip:
+            w["ips"].add(ip)
+
+    # Source-side context (busiest single source) from the node-scope rows.
+    src_q = db.query(S.node, S.timestamp, S.src_active_max, S.src_top_ip, S.src_top_pps).filter(
+        S.scope == "node", S.timestamp >= since)
+    if node:
+        src_q = src_q.filter(S.node == node)
+    sources = {(n, ts): (active, top_ip, top_pps) for n, ts, active, top_ip, top_pps in src_q.all()}
+
+    per_node: dict = {}
+    for (n, ts), w in sorted(windows.items(), key=lambda kv: kv[0][1]):
+        per_node.setdefault(n, []).append((ts, w))
+
+    bucket_s = max(300, int(hours * 3600 / TRAFFIC_MAX_POINTS))
+    nodes_out = {}
+    series = []
+    peak = None
+    for n in sorted(per_node):
+        rows = per_node[n]
+        last_ts, last_w = rows[-1]
+        age = (now - last_ts).total_seconds()
+        active, top_ip, top_pps = sources.get((n, last_ts), (None, None, None))
+        # Two different peaks, kept apart so they are never compared:
+        # the highest 5-minute total for the node, and the highest 10-second
+        # rate any single IP hit (what a flood threshold is checked against).
+        node_peak_total = max(w["pps"] for _, w in rows)
+        node_peak_pps = max(w["pps_max"] for _, w in rows)
+        node_peak_bps = max(w["bps_max"] for _, w in rows)
+        nodes_out[n] = {
+            "agent_id": last_w["agent_id"],
+            "last_sample": last_ts,
+            "fresh": age <= TRAFFIC_FRESH_SECONDS,
+            "pps": last_w["pps"],
+            "mbps": last_w["bps"] / 1e6,
+            "ips": sorted(last_w["ips"]),
+            "peak_total_pps": node_peak_total,
+            "peak_pps": node_peak_pps,
+            "peak_mbps": node_peak_bps / 1e6,
+            "src_active": active,
+            "src_top_ip": top_ip,
+            "src_top_pps": top_pps,
+        }
+        if peak is None or node_peak_pps > peak["pps"]:
+            peak = {"pps": node_peak_pps, "node": n}
+
+        # Bucket for the chart: mean of the window totals in each bucket.
+        buckets: dict = {}
+        for ts, w in rows:
+            key = calendar.timegm(ts.utctimetuple()) // bucket_s * bucket_s  # naive = UTC
+            b = buckets.setdefault(key, [0.0, 0.0, 0])
+            b[0] += w["pps"]
+            b[1] += w["bps"]
+            b[2] += 1
+        series.append({
+            "node": n,
+            "points": [
+                {"t": datetime.fromtimestamp(k, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                 "pps": round(b[0] / b[2], 1), "mbps": round(b[1] / b[2] / 1e6, 3)}
+                for k, b in sorted(buckets.items())
+            ],
+        })
+
+    fresh = [v for v in nodes_out.values() if v["fresh"]]
+    return {
+        "nodes": nodes_out,
+        "series": series,
+        "peak": peak,
+        "bucket_seconds": bucket_s,
+        "now_pps": sum(v["pps"] for v in fresh) if fresh else None,
+        "now_mbps": sum(v["mbps"] for v in fresh) if fresh else None,
+        "fresh_nodes": len(fresh),
+    }
