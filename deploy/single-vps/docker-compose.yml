@@ -36,6 +36,8 @@ services:
       DATABASE_URL: postgresql://ovs:${POSTGRES_PASSWORD}@db:5432/siemdb
       DATA_PREPPER_URL: ""          # pipeline not deployed here
       SIEM_SERVER_ADDRESS: https://${SIEM_DOMAIN:?set SIEM_DOMAIN in deploy/single-vps/.env}
+      # Agents reach the SIEM through the HTTPS proxy on 443, never :8000.
+      SIEM_API_PORT: "443"
       ALLOWED_ORIGINS: https://${SIEM_DOMAIN}
       SESSION_COOKIE_SECURE: "true"
     # Trust X-Forwarded-Proto from Caddy (the only thing that can reach :8000)

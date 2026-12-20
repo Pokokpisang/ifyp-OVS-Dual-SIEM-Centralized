@@ -39,7 +39,7 @@ def get_install_command(
     metrics_str = "true" if enable_metrics else "false"
 
     return (
-        f"curl -s {base}/install.sh | sudo bash -s -- "
+        f"curl -fsSL {base}/install.sh | sudo bash -s -- "
         f"--token {token} "
         f"--server {base} "
         f"--name {name} "
@@ -465,4 +465,4 @@ def get_reinstall_command(
         profile=profile,
     )
     # Combine uninstall and install
-    return f"curl -s {base}/uninstall.sh | sudo bash && {install_cmd}"
+    return f"curl -fsSL {base}/uninstall.sh | sudo bash && {install_cmd}"
