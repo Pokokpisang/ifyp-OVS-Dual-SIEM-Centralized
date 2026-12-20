@@ -123,6 +123,27 @@ another web server owns 80/443. Leave it running and skip Caddy instead.
    sudo certbot --nginx -d siem.example.com   # adds HTTPS + redirect
    ```
 
+   For a host Apache (`/etc/apache2/sites-available/ovs-siem.conf`):
+
+   ```apache
+   <VirtualHost *:80>
+       ServerName siem.example.com
+       ProxyPreserveHost On
+       ProxyPass / http://127.0.0.1:8000/
+       ProxyPassReverse / http://127.0.0.1:8000/
+       RequestHeader set X-Forwarded-Proto expr=%{REQUEST_SCHEME}
+       LimitRequestBody 10485760
+   </VirtualHost>
+   ```
+
+   ```bash
+   sudo a2enmod proxy proxy_http headers
+   sudo a2ensite ovs-siem
+   sudo apache2ctl configtest && sudo systemctl reload apache2
+   sudo apt install -y certbot python3-certbot-apache   # if missing
+   sudo certbot --apache -d siem.example.com            # adds HTTPS + redirect
+   ```
+
    Mail stacks that manage their own web server (mailcow, Mail-in-a-Box,
    Poste.io) overwrite hand edits; use their documented "custom site" or
    reverse-proxy hook instead.
